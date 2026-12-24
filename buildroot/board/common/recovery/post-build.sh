@@ -43,11 +43,13 @@ install -D -m 0644 "$MAIN/etc/udev/rules.d/61-kiln-serial.rules" \
 install -D -m 0644 "$MAIN/etc/network/interfaces" "$TARGET/etc/network/interfaces"
 
 # The release it was built for (AD5X_VERSION, else git as the main image's
-# post-build.sh) and the real build date: BR2_REPRODUCIBLE's date wrapper
-# returns SOURCE_DATE_EPOCH (Buildroot's own date) unless that is empty.
+# post-build.sh) and its date: KILN_DATE_EPOCH (the Kiln commit's, from a
+# build system that passes it), else the real build date: BR2_REPRODUCIBLE's
+# date wrapper returns SOURCE_DATE_EPOCH (Buildroot's own date) unless that
+# is empty.
 # Neither counts in the content ID below.
 RVER=${AD5X_VERSION:-$(git -C "$EXT/.." describe --tags --match 'v[0-9]*' 2>/dev/null || echo dev)}
-echo "Kiln OS recovery $RVER ($(SOURCE_DATE_EPOCH= date -u +%Y-%m-%d))" > "$TARGET/etc/ad5x-release"
+echo "Kiln OS recovery $RVER ($(SOURCE_DATE_EPOCH= date -u ${KILN_DATE_EPOCH:+-d "@$KILN_DATE_EPOCH"} +%Y-%m-%d))" > "$TARGET/etc/ad5x-release"
 echo "Kiln OS recovery (slot A); see docs/recovery-os.md" > "$TARGET/etc/ad5x-recovery"
 KILN_PRINTER=$(sed -n 's/^BR2_KILN_PRINTER="\(.*\)"$/\1/p' "${BR2_CONFIG:?}")
 DEVICE_TOML=$EXT/board/${KILN_PRINTER:?no BR2_KILN_PRINTER}/device.toml
