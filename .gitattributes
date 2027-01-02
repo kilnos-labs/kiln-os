@@ -1,0 +1,2 @@
+# A list of changes that several people add lines to: keep both sides
+docs/*/changes.md merge=union

@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: djvalic <djvalic@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 10:45:00 -0600
+Subject: [PATCH] ams edit: a type the database lacks takes its plastic's temperatures
+
+apply_material_defaults() left the temperatures alone when the filament
+database had no row for the new type, so a lane changed from PLA to
+PETG-HF was saved with PLA's 190-220 C and a 60 C bed.
+
+Such a type now takes its base plastic's row (find_material_or_base():
+PETG for PETG-HF), and no temperature when nothing is known of it. The
+type the lane already had keeps what it had.
+
+Upstream-Status: Pending
+
+---
+ include/filament_variants.h                | 10 ++++++++
+ src/printer/filament_variants.cpp          |  7 ++++++
+ src/ui/filament/ui_ams_edit_overlay.cpp    |  8 ++++++-
+ tests/unit/test_ams_edit_overlay_views.cpp | 38 ++++++++++++++++++++++++++++++
+ 4 files changed, 62 insertions(+), 1 deletion(-)
+
+diff --git a/include/filament_variants.h b/include/filament_variants.h
+index 2fe14add..3eaaeb9b 100644
+--- a/include/filament_variants.h
++++ b/include/filament_variants.h
+@@ -3,7 +3,10 @@
+ 
+ #pragma once
+ 
++#include "filament_database.h"
++
+ #include <map>
++#include <optional>
+ #include <set>
+ #include <string>
+ #include <string_view>
+@@ -112,6 +115,13 @@ bool is_filled_grade(std::string_view name);
+ // NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
+ std::string recycled_polymer(std::string_view name);
+ 
++/**
++ * @brief The database's row for a material, else its base polymer's: PETG's
++ *        for "PETG-HF". nullopt where neither is known.
++ */
++// NAMESPACE_OK: module convention - extract_base_material lives in namespace filament
++std::optional<MaterialInfo> find_material_or_base(std::string_view name);
++
+ /**
+  * @brief Display family heading for a catalog type string.
+  *
+diff --git a/src/printer/filament_variants.cpp b/src/printer/filament_variants.cpp
+index b14be217..0cccd987 100644
+--- a/src/printer/filament_variants.cpp
++++ b/src/printer/filament_variants.cpp
+@@ -478,6 +478,13 @@ bool materials_compatible(std::string_view a, std::string_view b) {
+     return are_materials_compatible(extract_base_material(a), extract_base_material(b));
+ }
+ 
++std::optional<MaterialInfo> find_material_or_base(std::string_view name) {
++    if (auto known = find_material(name)) {
++        return known;
++    }
++    return find_material(extract_base_material(name));
++}
++
+ bool grades_match(std::string_view a, std::string_view b) {
+     return filled_affixes_of(a) == filled_affixes_of(b);
+ }
+diff --git a/src/ui/filament/ui_ams_edit_overlay.cpp b/src/ui/filament/ui_ams_edit_overlay.cpp
+index 08ec4734..464529dd 100644
+--- a/src/ui/filament/ui_ams_edit_overlay.cpp
++++ b/src/ui/filament/ui_ams_edit_overlay.cpp
+@@ -3445,10 +3445,16 @@ void AmsEditOverlay::apply_material_defaults(const std::string& material) {
+     working_info_.nozzle_temp_recommended = 0;
+     working_info_.catalog_id.clear();
+     working_info_.product_name.clear();
+-    if (auto mat = filament::find_material(material)) {
++    // A type the database lacks ("PETG-HF") takes its base plastic's.
++    if (auto mat = filament::find_material_or_base(material)) {
+         working_info_.nozzle_temp_min = mat->nozzle_min;
+         working_info_.nozzle_temp_max = mat->nozzle_max;
+         working_info_.bed_temp = mat->bed_temp;
++    } else if (!helix::text_io::equals_ignore_case(material, original_info_.material)) {
++        // Nothing known of it: the old material's temperatures are not its.
++        working_info_.nozzle_temp_min = 0;
++        working_info_.nozzle_temp_max = 0;
++        working_info_.bed_temp = 0;
+     }
+ }
+ 
+diff --git a/tests/unit/test_ams_edit_overlay_views.cpp b/tests/unit/test_ams_edit_overlay_views.cpp
+index 5e807628..a8397a6d 100644
+--- a/tests/unit/test_ams_edit_overlay_views.cpp
++++ b/tests/unit/test_ams_edit_overlay_views.cpp
+@@ -3296,6 +3296,44 @@ TEST_CASE_METHOD(EditorFixture, "Browse catalog leaves the row intact and a pick
+     close_editor_overlay();
+ }
+ 
++TEST_CASE_METHOD(EditorFixture, "a type the database lacks never keeps the old type's temperatures",
++                 "[ams_edit_overlay][special_type]") {
++    auto& overlay = get_ams_edit_overlay();
++    AmsEditOverlayViewTestAccess access(overlay);
++    SlotInfo info = untracked_slot();
++    info.material = "PLA";
++    info.nozzle_temp_min = 190;
++    info.nozzle_temp_max = 220;
++    info.bed_temp = 60;
++    REQUIRE(overlay.show_for_slot(test_screen(), 0, info, nullptr, nullptr));
++    UpdateQueue::instance().drain();
++    process_lvgl(10);
++
++    AmsEditOverlay::SpoolEditSelection sel;
++    sel.brand = "Generic";
++
++    // A grade of a known plastic takes that plastic's.
++    sel.family = "PETG";
++    sel.variant = "HF";
++    access.set_sel(sel);
++    access.stage_selection();
++    CHECK(access.working_info().material == "PETG-HF");
++    CHECK(access.working_info().nozzle_temp_min == 230);
++    CHECK(access.working_info().nozzle_temp_max == 260);
++    CHECK(access.working_info().bed_temp == 80);
++
++    // One nothing is known of has none.
++    sel.family = "NONSENSE";
++    sel.variant = "Basic";
++    access.set_sel(sel);
++    access.stage_selection();
++    CHECK(access.working_info().material == "NONSENSE");
++    CHECK(access.working_info().nozzle_temp_min == 0);
++    CHECK(access.working_info().nozzle_temp_max == 0);
++    CHECK(access.working_info().bed_temp == 0);
++    close_editor_overlay();
++}
++
+ namespace {
+ int subject_int(const char* name) {
+     auto* subj = lv_xml_get_subject(nullptr, name);
+-- 
+2.52.0
+

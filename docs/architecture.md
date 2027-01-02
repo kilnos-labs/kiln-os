@@ -55,7 +55,7 @@ flag in the `ota` partition and boots slot A or slot B. There is no
 fallback in Flashforge's SPL. Kiln OS uses the printer's own A/B layout;
 with Flashforge's boot loader (the default) it never writes the boot
 loader or the kernel partitions. Kiln's own boot loader (opt-in,
-[own-boot-loader.md](own-boot-loader.md)) replaces the SPL, adds U-Boot
+[own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md)) replaces the SPL, adds U-Boot
 with its own fallbacks, and puts Kiln's 6.6 in both kernel partitions.
 The main OS lives in slot B, the recovery OS in slot A. The diagram shows
 the default.
@@ -167,8 +167,8 @@ start, and again when an update carries newer board firmware
 `klipper/mcu-dicts/FLASHED` and `FLASHED_IFS` name the firmware version
 an image carries; `klipper/mcu-dicts/` holds the data dictionaries that
 `tools/test_image.sh` checks the host against. Details:
-[mcu-flashing.md](ad5x/mcu-flashing.md), [ifs-protocol.md](ad5x/ifs-protocol.md),
-[bed-weighing-board.md](ad5x/bed-weighing-board.md).
+[mcu-flashing.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/mcu-flashing.md), [ifs-protocol.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/ifs-protocol.md),
+[bed-weighing-board.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/bed-weighing-board.md).
 
 ## Repository map
 
@@ -179,8 +179,8 @@ an image carries; `klipper/mcu-dicts/` holds the data dictionaries that
 | `buildroot/package/kiln-recovery/`, `flashforge-x2600-recovery/` | The recovery OS's own scripts and SWUpdate files: every printer's, Flashforge's X2600 printers' ([layers.md](layers.md)) |
 | `klipper/` | Kiln's Klipper side: a folder per printer (`ad5x/`: `ad5x.cfg`, the factory config, `ifs.cfg`, `setup.cfg`, `macros/`, `extras/`), `common/` (every printer's macros and Python modules), `plugins/` (shipped plugins), `mcu-*` (board firmware) |
 | `moonraker/` | Kiln's Moonraker components and default config |
-| `kernel-ingenic66/` | Kiln's 6.6 kernel and `chainload.ko` |
-| `kernel-mainline/` | The opt-in 7.3 kernel |
+| `kernel-ingenic66/` (in `kiln-x2600`) | Kiln's 6.6 kernel and `chainload.ko` |
+| `kernel-mainline/` (in `kiln-x2600`) | The opt-in 7.3 kernel |
 | `recovery-ui/` | The recovery OS's touch UI (C, LVGL) |
 | `translations/` | Translator kits |
 | `orca/` | Pointer to the OrcaSlicer profiles in [kiln-orca](https://github.com/kilnos-labs/kiln-orca) ([orcaslicer.md](orcaslicer.md)) |

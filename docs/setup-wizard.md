@@ -772,8 +772,8 @@ sensor is offered now), `last` (the last result).
 - Bed sensor: `KILN_ALIGN_BOWL TOOLS={tools}` (print.cfg). The alignment
   bowl under the plate measures the pin and each nozzle, cold, and
   `TOOL_ALIGN_SAVE` keeps each tool's X/Y/Z. It is offered only with
-  `[creator5_tool_align] enable: True`, which needs the level board in the
-  config (still commented out in `creator5.cfg`).
+  `[creator5_tool_align] enable: True` (`level-board.cfg`, included when the
+  level board runs Kiln's firmware).
   - Cleaning: `_KILN_NOZZLE_CLEAN_HEAT` picks the tool up, takes it to the
     purge spot (its ooze drops into the box) and heats it to its filament's
     printing temperature (`KILN_SET_MATERIAL`), 240 °C when none is set.
@@ -996,7 +996,16 @@ only updates about every 0.3 s: roughly ±5 mm at 1200 mm/min, ±15 mm at
   position, after a settle run; the shorter of 2 runs. In a swap the load
   first feeds `dist - max(20, 15 %)` at `ifs_speed`, stopping at once if
   the sensor triggers early. The stock load at 1200 then goes on to the
-  sensor. Only used when the tuned speed is above `load_speed`.
+  sensor. Only used when the tuned speed is above `load_speed`. A slot
+  without a measured distance, and a new spool that isn't where the
+  distance was measured from, feeds at `ifs_speed` right up to the sensor,
+  as the tuning does.
+- **New spools and ejects** run at `ifs_speed` too, unless `prefeed_speed`
+  or `eject_speed` is changed in `[ifs]`. A new spool that stalls at it is
+  fed on at `prefeed_speed`; a fast load that fails is tried again at
+  `load_speed`.
+- **`IFS_SPEED`** sets speeds by hand; they win over `ifs_speed`
+  (`docs/ifs-purge-tuning.md`, "The rest of a change").
 - **Tube pull-back** (`ifs_tube_unload`, opt-in with `TUBE=1`): park slot
   A with pull-backs of 70 (or the current value), 50, 35 and 25 mm, and
   feed slot B each time. If B faults or feeds slowly, A still blocks the

@@ -22,7 +22,7 @@ Words like "slot", "chainload" and "try once" are in the
    of its own.
 3. With Flashforge's boot loader both kernel partitions hold the
    printer's own **stock 5.10 kernel**, and Kiln OS never writes a kernel
-   there; with Kiln's own boot loader ([own-boot-loader.md](own-boot-loader.md))
+   there; with Kiln's own boot loader ([own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md))
    both hold Kiln's 6.6 (`S99ad5x-update-recovery` writes it). The main OS
    is in slot B. The recovery OS is in slot A.
 4. The kernel mounts the squashfs root read-only and runs `/linuxrc`
@@ -62,7 +62,7 @@ failed, no `xImage`, the staging failed), it exits and the first pass goes
 on as the only pass, on the stock kernel. So every script except `S00`
 runs exactly once per boot, on whichever kernel ends up running.
 
-Kiln's own boot loader (opt-in, [own-boot-loader.md](own-boot-loader.md))
+Kiln's own boot loader (opt-in, [own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md))
 starts Kiln's kernel directly, with no stock pass. `S00ad5x-kernel` tells this by the missing
 `pending` marker on Kiln's kernel (with or without `ad5x.kernel=own`): it
 does not chainload, writes `started` with the word `direct` at the end, and
@@ -160,7 +160,8 @@ branch do nothing). Scripts with a `stop` branch include
 `S05ad5x-watchdog` (stops the watchdog cleanly, so a printer that is shut
 down stays off; it runs after every script from `S06` on and just before
 `S05ad5x-data`), `S05ad5x-data` (unmounts `/data`), `S51ad5x-clock` (saves the clock),
-`S61klipper`, `S62moonraker` (each waits up to 10 s, then kills),
+`S61klipper` (waits up to 10 s, then kills), `S62moonraker` (15 s, then
+kills and waits up to 10 s more),
 `S41ad5x-eth`, `S40ad5x-network` (writes NetworkManager's networks back to
 `wpa_supplicant.conf` once more), `S35ad5x-sound` and the service scripts.
 
@@ -207,10 +208,40 @@ recovery OS too.
 | `S80ad5x-recovery-ui` | Kiln | The recovery touch UI (`recovery-ui/`, LVGL), restarted if it exits. Passes the touch calibration the main OS saved (stock units) and the touch units of the running kernel (`raw` on Kiln's 6.6), so the UI converts it there. | `/data/ad5x/recovery/touch-cal`, `/usr/lib/ad5x/kernel.sh` | `/run/ad5x/ui.log` |
 | `S85ad5x-auto` | Kiln | Starts `ad5x-recovery-auto` in the background: installs `/data/ad5x/update/*.swu` and `*.zip`, then a USB stick's update if the stick has an `ad5x-autoupdate` file, then a USB rescue marker. Skipped with `noauto`. | `/data/ad5x/recovery/noauto`, `/data/ad5x/update/`, USB sticks | `/data/ad5x/update/{*.done,*.failed,last.log,applied.list}`, `/run/ad5x/auto.log`, `/run/ad5x/auto.done`, `/run/ad5x/auto-install` (the touch screen's Installing Kiln OS page), slot B, boot flag |
 | `S99ad5x-recovery-ready` | Kiln | Marks start-up as finished. Leaves the boot flag alone: a successful update has already pointed it at slot B. | | `/run/ad5x/ready` |
-| `S99kiln-boot` | Kiln (AD5M image only, `board/ad5m/post-build.sh`) | Only when the boot loader started Kiln OS directly: tells `kiln-start`'s guard that the start scripts are through, then runs `kiln-boot confirm` in the background. A start that isn't confirmed is not repeated ([ad5m/README.md](ad5m/README.md)). | `/data/kiln` | `/data/kiln/start.log`, `last-start/`, `confirmed` |
+| `S99kiln-boot` | Kiln (AD5M image only, `board/ad5m/post-build.sh`) | Only when the boot loader started Kiln OS directly: tells `kiln-start`'s guard that the start scripts are through, then runs `kiln-boot confirm` in the background. A start that isn't confirmed is not repeated ([ad5m/README.md](https://github.com/kilnos-labs/meta-ad5m/blob/main/docs/ad5m/README.md)). | `/data/kiln` | `/data/kiln/start.log`, `last-start/`, `confirmed` |
 
 The recovery OS has no chrony, no Klipper and no web server other than
 SWUpdate's page on port 8080.
+
+## FLSun printers (FLSUN T1, V400)
+
+The FLSun images boot from a microSD card with their own U-Boot script
+(`board/flsunt1/boot.cmd`, `board/flsunv400/boot.cmd`): it picks the
+rootfs slot (A or B) from the card's slot state and starts it on one
+kernel, so `rcS` runs **once** and the two passes above don't apply
+(no `S00ad5x-kernel`). The A/B slots, the trial start and the way back
+are in [flsun/updates.md](flsun/updates.md). Kiln's scripts in the table
+above run as on the other printers, NetworkManager included (the V400's
+kernel is mainline Linux 7.3, its toolchain has 6.12 kernel headers).
+These come from the FLSun boot layer
+(`buildroot/package/flsun-system`, shared, and `flsunt1-system`,
+`flsunv400-system`), `kiln-flsun-mcu` and the boards' `post-build.sh`:
+
+| Script | From | What it does | Reads | Writes |
+|---|---|---|---|---|
+| `S00kiln-boot-wdt` | `flsunt1-system`, `flsunv400-system` | Only on a trial start (`kiln_guard=1` on the kernel command line, set by the slot's `kiln-boot.scr`, which armed the SoC watchdog): keeps the watchdog fed until `/run/kiln-booted`, so a start that hangs resets the board and U-Boot counts the try. | `/proc/cmdline`, `/run/kiln-booted` | `/dev/watchdog` (T1), the watchdog's registers (V400) |
+| `S00kiln-card` | `flsunt1-system`, `flsunv400-system` | First start of a card written from the image: fits the partition table to the card (`card-gpt.py`: the data partition to the card's end, the backup table), leaves the file `kiln-data-new` there for `S04kiln-data` and reboots once. Only while `kiln-card-fit` is on the card's FAT partition. | the card's partition table | the card's partition table, `kiln-card-fit` removed |
+| `S01kilnlog` | `flsunt1-system`, `flsunv400-system` | Mounts the card's FAT partition `KILNLOG` at `/kiln`: `wifi.conf` (T1) or the saved Wi-Fi (V400), boot reports, the mainboard's firmware backups, Klipper's and Moonraker's logs (V400). | | `/kiln` |
+| `S04kiln-data` | `flsun-system` | Mounts the card's data partition (`KILNDATA`) at `/data` before `S05ad5x-data`, which then leaves the mount alone. Makes its file system only at a new card's first start (`kiln-data-new` is on the FAT partition and the partition's start reads as empty); otherwise a partition without `KILNDATA` is left alone and `/data` is in RAM. The V400: the saved Wi-Fi from `/kiln` once. | the card | `/data`, `/data/ad5x/wpa_supplicant.conf` (V400, once) |
+| `S05kiln-display` | `flsunv400-system` | Draws the boot logo, then watches the display engine for two minutes and starts it again when its top registers drop to 0 (a black screen). | | the display engine, `/dev/fb0` |
+| `S05splash` | `flsunt1-system` | The Kiln logo on the 480x272 panel until HelixScreen takes it. | | `/dev/fb0` |
+| `S36wifi` | `flsunt1-system` | The Wi-Fi driver for the board's chip (AP6212 or AIC8800), by the SDIO vendor ID. | `/sys/bus/sdio` | kernel modules |
+| `S39kiln-wifi` | `flsunt1-system` | A network from `/kiln/wifi.conf` into Kiln's saved networks ([flsun/wifi.md](flsun/wifi.md)). | `/kiln/wifi.conf` | `/data/ad5x/wpa_supplicant.conf` |
+| `S41kiln-usb-net` | `flsunv400-system` | DHCP on every wired interface but the one `S41ad5x-eth` serves (USB Ethernet adapters); adapters plugged in later get it from udev (`64-kiln-net.rules`, `kiln-net-hotplug`). | `/sys/class/net` | `/run/kiln-net/`, `/var/run/udhcpc.IFACE.pid` |
+| `S60kiln-flsun-mcu` | `kiln-flsun-mcu` | `kiln-flsun-mcu boot`: checks the mainboard's firmware against the one the image ships, links the config for it, flashes it with `AUTOFLASH=yes`; with `ask` Klipper's `[kiln_flsun_mcu]` asks on screen. | `/data/ad5x/t1-mcu.conf`, the mainboard | `/data/ad5x/t1-mcu.json`, `/run/kiln/t1-mcu.cfg` (T1) |
+| `S60t1-features` | `board/flsunt1/post-build.sh` | The T1's runtime features (camera, accelerometer) for Klipper's plugin manager and Moonraker. | `/run/kiln/t1-mcu.cfg`, USB | `/run/kiln/device-features.json` |
+| `S60t1-light` | `board/flsunt1/post-build.sh` | Exports the chamber light's GPIO (on, as FLSun leaves it) for user `klipper`. | | `/sys/class/gpio/gpio108` |
+| `S99kiln-slot` | `flsun-system` | The end of start-up: on a trial start the slot counts as working by device.toml's `[boot] confirm` (`printer-health` once Klipper and Moonraker answer, or at once), and becomes the slot that starts; any other start writes `/run/kiln-booted` at once. Reports the slots. On the V400 it also removes `flsun/` and `kiln-kernel.txt` (FLSun's kernel and the kernel choice, on cards from before boot script 3) from `KILNBOOT` once the card's `boot.scr` is version 3 or newer. | the slot state (`flsun-board.sh`), `/etc/kiln/health.conf` | the slot state, `/run/kiln-booted`, `KILNBOOT` (V400) |
 
 ## When you add or change a script
 

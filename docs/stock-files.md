@@ -9,7 +9,7 @@ printer or a backup into a local folder that git ignores. The idea is LineageOS'
 
 | Printer | Manifest |
 |---|---|
-| Creator 5 / 5 Pro | [`buildroot/board/creator5/stock-files.txt`](../buildroot/board/creator5/stock-files.txt) |
+| Creator 5 / 5 Pro | [`buildroot/board/creator5/stock-files.txt`](https://github.com/kilnos-labs/meta-creator5/blob/main/kiln-os/buildroot/board/creator5/stock-files.txt) |
 
 The Creator 5 has one so far; `tools/check_printers.py` checks the format of every
 printer's that has one. The AD5X has none. Each printer also has a `vendor-files.txt`
@@ -60,7 +60,7 @@ look), `MISSING` or `skipped` (an update package carries no partitions and no pe
 missing or mismatched, 1 when something is, 2 for a usage or source error.
 
 Typical uses: the Creator 5's stock board images for `kiln-boards-flash stock
-stock/creator5/usershare/PROGRAM/control/1.2.9` ([creator5/board-firmware.md](creator5/board-firmware.md));
+stock/creator5/usershare/PROGRAM/control/1.2.9` ([creator5/board-firmware.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/board-firmware.md));
 a check that a backup holds what a return to stock needs; port work on a new printer.
 
 **Keep the folder to yourself.** Flashforge's files may not be shared: not in a commit, an

@@ -33,8 +33,8 @@ loads none.
 
 Keeping your own slot order: by default `START_PRINT` sends
 `IFS_MAP_MODE MODE=loaded ZMOD=1`, so a zMod file's tools go to the loaded
-slots by material and colour for that print and a mapping set before it
-(fixed mode, `IFS_MAP_TOOL`, the screen) is not used.
+slots by material and colour for that print, not T0-T3 to slots 1-4. A slot
+picked before the print (`IFS_MAP_TOOL`, the screen's print page) stays.
 `SAVE_ZMOD_DATA AUTO_ASSIGN_COLORS=0` turns that off (saved, kept over
 restarts): `START_PRINT` leaves the map alone and the console shows
 `START_PRINT: tool map kept (IFS map mode fixed), ...`.
@@ -54,4 +54,6 @@ Mainsail's and Fluidd's, not zMod's own, and Kiln OS has it on every
 printer now, with this plugin on or off (plugin API 1.24). 1.7.0 asks for
 plugin API 1.29: `IFS_FILE_FIRST_TOOL`. 1.7.1: `BED_MESH_PROFILE
 LOAD=auto`. 1.7.2: `RESUME` after `M600` is refused before the head moves
-while the toolhead has no filament.
+while the toolhead has no filament. 1.7.3: `END_PRINT` and
+`START_PRINT MATERIAL=` tell the part fan after the print (`KILN_END_FAN`)
+what was printed.

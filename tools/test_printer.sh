@@ -1,6 +1,8 @@
 #!/bin/sh
 # Every test for one printer, in one command (CONTRIBUTING.md "Tests"): the lines
-# of tools/tests.list whose printers are "all" or PRINTER. Python tests run
+# of tools/tests.list and of the printers' repositories' own lists
+# (tools/tests.d/*.list, docs/printer-repos.md) whose printers are "all" or
+# PRINTER. Python tests run
 # with python3, bash scripts with bash, others with sh. A test not in this
 # tree is reported and skipped. Ends 1 when a test failed.
 # usage: tools/test_printer.sh PRINTER     (tools/check_printers.py --list)
@@ -88,9 +90,13 @@ while read -r file rest; do
 	# shellcheck disable=SC2086,SC2016
 	if $AS $run "$t" $args; then :; else failed="$failed $file"; fi
 	ran=$((ran + 1))
-done < "$HERE/tests.list"
+done <<LISTS
+$(for l in "$HERE/tests.list" "$HERE"/tests.d/*.list; do
+	[ ! -f "$l" ] || awk 1 "$l"	# a last line without its end too
+done)
+LISTS
 [ -n "$list" ] && exit 0
 [ -z "$only" ] || [ "$((ran + missing))" -gt 0 ] ||
-	{ echo "test_printer: $only is not one of $P's tests (tools/tests.list)" >&2; exit 2; }
+	{ echo "test_printer: $only is not one of $P's tests (tools/tests.list, tools/tests.d/)" >&2; exit 2; }
 echo "== $P: $ran run, $missing not in this tree${failed:+, failed:$failed}"
 [ -z "$failed" ]

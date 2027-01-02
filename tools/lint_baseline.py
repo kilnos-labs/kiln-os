@@ -35,15 +35,18 @@ as its counts may differ. Nothing here changes a file except --update.
 import collections
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
 import sys
 
+import printer_repos  # beside this file
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(REPO, "tools", "lint-baseline.json")
 SHEBANG_RE = re.compile(rb"^#!\s*(/bin/sh|/bin/bash|/usr/bin/env bash)\b")
-NO_WS_CHECK = (".patch", ".diff", ".png", ".jpg", ".gz", ".bin", ".hex",
+NO_WS_CHECK = (".patch", ".diff", ".png", ".jpg", ".ppm", ".gz", ".bin", ".hex",
                ".mid", ".raw", ".ico", ".woff2", ".ttf", ".dict")
 NO_WS_PATHS = ("recovery-ui/i18n/", "buildroot/package/kiln-rust-bin/files/")
 # tools/test_*/: frozen copies of old files (printer.sh.ca24253, ...) that
@@ -56,7 +59,15 @@ MACRO_FILES = re.compile(r"^klipper/(.*\.cfg|plugins/[^/]+/plugin\.cfg)$|"
 def tracked():
     out = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], check=True,
                          stdout=subprocess.PIPE).stdout
-    return [p for p in out.decode().split("\0")
+    files = set(out.decode().split("\0"))
+    # The printers' own files, which git doesn't list here
+    # (docs/devices.md, "Printer repositories"). Without them every finding
+    # in them would look fixed
+    try:
+        files |= printer_repos.overlaid(pathlib.Path(REPO))
+    except printer_repos.Stop as e:
+        sys.exit(f"lint_baseline: {e}")
+    return [p for p in sorted(files)
             if p and os.path.isfile(os.path.join(REPO, p))
             and not FROZEN.match(p)]
 

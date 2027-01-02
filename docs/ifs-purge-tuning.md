@@ -18,6 +18,14 @@ The volume comes from the two slot colours, with the formula Bambu Studio and
 OrcaSlicer use. Black to white needs 559, white to black 79, and both get at
 least 180 mm.
 
+The console tells, for a print with colour changes, at its start: "IFS:
+colour changes in this print: the printer purges at the purge box", or that
+the purge is left to the slicer. Nothing when Kiln OS can't know it: the file
+doesn't tell its changes, or a plugin handles `T0`. Then one line for every
+purge at the box: "IFS: purge 360 mm for slot 1 to 3, 2 rounds". When the old
+slot has run out, a line before it says that the rest of its filament is
+pushed out first, and the most that can be.
+
 ## Purge by colour
 
 ```
@@ -170,3 +178,24 @@ With Flashforge's IFS firmware `IFS_TUNE` finds the fastest feed speed for
 your tubes (saved as `ifs_speed`, used instead of `load_speed`); with
 Klipper firmware on the IFS the speed stays at `load_speed`, unless an
 `ifs_speed` was saved before.
+
+To set the speeds yourself, type `IFS_SPEED` in the console. Values are in
+mm/min, count from the next load or unload on and are kept after a restart
+and an update:
+
+| You type | What it changes | Standard | Limits |
+|---|---|---|---|
+| `IFS_SPEED TUBE=1800` | Through the tube: loads, new spools, the way back after an unload, ejects | 1200 | 600-3000 |
+| `IFS_SPEED NOZZLE=250` | Into the nozzle | 300 (12 mm³/s) | 150-600 |
+| `IFS_SPEED UNLOAD=800` | Out of the toolhead, after the cut | 600 | 300-1200 |
+
+`IFS_SPEED` alone shows them, `TUBE=0` forgets one and `IFS_SPEED RESET=1`
+all. A speed you set wins over the tuned one. Loads and unloads say their
+speeds in the console and where they come from: "set by you", "tuned" or
+"standard". The flush after the push has its own speed (`flush_speed`), and
+`purge_flow_<type>` still sets the push by material.
+
+Go up in steps of 300: too fast for your tubes, the feeder stalls or grinds
+the filament. A load that fails at a fast speed is tried again at 1200.
+With Klipper firmware on the IFS nothing notices a stall, so stay lower
+there.

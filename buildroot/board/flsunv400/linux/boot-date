@@ -1,0 +1,9 @@
+# The date in the FLSUN V400's kernel ("#1 ...") and its modules' archive.
+# After a change of the files below:
+# tools/boot_dates.py new buildroot/board/flsunv400/linux/boot-date
+date 1798764058
+content 4003b7d0b3e78cb84261958438f10e90052659cb94d53bda525168c96be4ed17
+path buildroot/board/flsunv400/linux/patches
+path buildroot/board/flsunv400/linux/logo_linux_clut224.ppm.gz
+path buildroot/board/flsunv400/linux/build.sh
+path buildroot/board/flsunv400/toolchain.sh

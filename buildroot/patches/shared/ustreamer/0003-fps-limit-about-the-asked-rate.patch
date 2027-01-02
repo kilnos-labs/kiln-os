@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: djvalic <djvalic@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 10:00:00 -0500
+Subject: [PATCH] FPS limit: about the asked rate, not every Nth frame
+
+--desired-fps kept every Nth captured frame, N = ceil(captured / desired).
+A camera that gives slightly more than asked lost half its frames: 17
+captured with --desired-fps=15 is N = 2, 8.5 shown. Likewise 20 became 10
+and 25 became 12.5, and one second with 16 frames counted from a 15 FPS
+camera halved the next one.
+
+Each captured frame now adds `desired` to a credit, and a frame is used
+when the credit reaches `captured`. That keeps desired of every captured
+frames, spread evenly; exact ratios (30 to 15) keep every Nth as before.
+The same for the H.264 sink.
+---
+ src/ustreamer/fpslimit.h | 47 +++++++++++++++++++++++++++++++++
+ src/ustreamer/stream.c         | 26 +++++++-----------
+ 2 files changed, 56 insertions(+), 17 deletions(-)
+
+diff --git a/src/ustreamer/fpslimit.h b/src/ustreamer/fpslimit.h
+new file mode 100644
+index 0000000..167b852
+--- /dev/null
++++ b/src/ustreamer/fpslimit.h
+@@ -0,0 +1,47 @@
++/*****************************************************************************
++#                                                                            #
++#    uStreamer - Lightweight and fast MJPEG-HTTP streamer.                   #
++#                                                                            #
++#    Copyright (C) 2018-2024  Maxim Devaev <mdevaev@gmail.com>               #
++#                                                                            #
++#    This program is free software: you can redistribute it and/or modify    #
++#    it under the terms of the GNU General Public License as published by    #
++#    the Free Software Foundation, either version 3 of the License, or       #
++#    (at your option) any later version.                                     #
++#                                                                            #
++#    This program is distributed in the hope that it will be useful,         #
++#    but WITHOUT ANY WARRANTY; without even the implied warranty of          #
++#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           #
++#    GNU General Public License for more details.                            #
++#                                                                            #
++#    You should have received a copy of the GNU General Public License       #
++#    along with this program.  If not, see <https://www.gnu.org/licenses/>.  #
++#                                                                            #
++*****************************************************************************/
++
++
++#pragma once
++
++#include "../libs/types.h"
++
++
++// Decides for each captured frame whether it is used, so that about `limit`
++// of every `captured` frames are, spread evenly. Taking every Nth frame can
++// only give captured/N: 17 captured with a limit of 15 became 8.5.
++// `credit` is the caller's, 0 at the start. captured is the FPS of the last
++// whole second, 0 when it is not known yet.
++static inline bool us_fps_limit_take(uint *credit, uint captured, uint limit) {
++	if (limit == 0 || captured <= limit) {
++		*credit = 0;
++		return true;
++	}
++	*credit += limit;
++	if (*credit < captured) {
++		return false;
++	}
++	*credit -= captured;
++	if (*credit >= limit) { // The captured FPS just fell: no burst of frames
++		*credit = limit - 1;
++	}
++	return true;
++}
+diff --git a/src/ustreamer/stream.c b/src/ustreamer/stream.c
+index 20aa3c8..31fa5a4 100644
+--- a/src/ustreamer/stream.c
++++ b/src/ustreamer/stream.c
+@@ -27,7 +27,6 @@
+ #include <limits.h>
+ #include <unistd.h>
+ #include <errno.h>
+-#include <math.h>
+ 
+ #include <pthread.h>
+ 
+@@ -50,6 +49,7 @@
+ #endif
+ 
+ #include "blank.h"
++#include "fpslimit.h"
+ #include "encoder.h"
+ #include "workers.h"
+ #include "m2m.h"
+@@ -327,8 +327,7 @@ static void *_jpeg_thread(void *v_ctx) {
+ 	_worker_context_s *ctx = v_ctx;
+ 	us_stream_s *stream = ctx->stream;
+ 
+-	uint take = 1;
+-	uint step = 1;
++	uint fps_credit = 0;
+ 
+ 	ldf grab_after_ts = 0;
+ 	uint fluency_passed = 0;
+@@ -371,14 +370,11 @@ static void *_jpeg_thread(void *v_ctx) {
+ 
+ 		if (stream->desired_fps > 0) {
+ 			const uint captured_fps = us_fpsi_get(stream->run->http->captured_fpsi, NULL);
+-			take = ceilf((float)captured_fps / (float)stream->desired_fps);
+-			if (step < take) {
+-				US_LOG_DEBUG("JPEG: Passed encoding for FPS limit: step=%u, take=%u", step, take);
+-				++step;
++			if (!us_fps_limit_take(&fps_credit, captured_fps, stream->desired_fps)) {
++				US_LOG_DEBUG("JPEG: Passed encoding for FPS limit: captured=%u, limit=%u",
++					captured_fps, stream->desired_fps);
+ 				us_capture_hwbuf_decref(hw);
+ 				continue;
+-			} else {
+-				step = 1;
+ 			}
+ 		}
+ 
+@@ -428,8 +424,7 @@ static void *_h264_thread(void *v_ctx) {
+ 	_worker_context_s *ctx = v_ctx;
+ 	us_stream_s *stream = ctx->stream;
+ 
+-	uint take = 1;
+-	uint step = 1;
++	uint fps_credit = 0;
+ 
+ 	while (!atomic_load(ctx->stop)) {
+ 		us_capture_hwbuf_s *hw = _get_latest_hw(ctx->q);
+@@ -448,13 +443,10 @@ static void *_h264_thread(void *v_ctx) {
+ 		}
+ 		if (fps_limit > 0) {
+ 			const uint captured_fps = us_fpsi_get(stream->run->http->captured_fpsi, NULL);
+-			take = ceilf((float)captured_fps / (float)fps_limit);
+-			if (step < take) {
+-				US_LOG_DEBUG("H264: Passed encoding for FPS limit: step=%u, take=%u", step, take);
+-				++step;
++			if (!us_fps_limit_take(&fps_credit, captured_fps, fps_limit)) {
++				US_LOG_DEBUG("H264: Passed encoding for FPS limit: captured=%u, limit=%u",
++					captured_fps, fps_limit);
+ 				goto decref;
+-			} else {
+-				step = 1;
+ 			}
+ 		}
+ 
+-- 
+2.53.0

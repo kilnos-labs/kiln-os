@@ -18,18 +18,21 @@ it is released for today, with a Klipper driver for the AD5X's 4-colour
 IFS. Other printers are being ported by people who own them
 ([Printers](#printers)).
 
-> Not affiliated with or endorsed by Flashforge, Elegoo or any other
-> printer maker. Their names and their printers' names are their
+> Not affiliated with or endorsed by Flashforge, Elegoo, Snapmaker or any
+> other printer maker. Their names and their printers' names are their
 > trademarks. Use at your own risk: this replaces the printer's firmware.
 
 ## Printers
 
 | Printer | Status | Maintainer | Install | Docs |
 |---|---|---|---|---|
-| Flashforge Adventurer 5X (AD5X) | stable | djvalic | [Install](docs/install.md) from the stock firmware, USB stick or SSH | [About the AD5X](#flashforge-ad5x), [docs/ad5x/](docs/ad5x/device.md) |
-| Flashforge Creator 5 / Creator 5 Pro | experimental | jolting | No install files are published | [docs/creator5/](docs/creator5/README.md) |
-| Elegoo Neptune 4 Max | experimental | djvalic | No install files are published yet; test releases carry its update file | [docs/neptune4max/](docs/neptune4max/README.md) |
-| Flashforge Adventurer 5M / 5M Pro | experimental | DIEHARDave | No install files are published; installs beside Flashforge's system; the Pro hasn't been tried | [docs/ad5m/](docs/ad5m/README.md) |
+| Flashforge Adventurer 5X (AD5X) | stable | djvalic | [Install](docs/install.md) from the stock firmware, USB stick or SSH | [About the AD5X](#flashforge-ad5x), [docs/ad5x/](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/device.md) |
+| Flashforge Creator 5 / Creator 5 Pro | experimental | jolting | [docs/creator5/first-install.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/first-install.md); the page says what was tested | [docs/creator5/](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/README.md) |
+| Elegoo Neptune 4 Max | experimental | djvalic | No install files are published yet; test releases carry its update file | [docs/neptune4max/](https://github.com/kilnos-labs/meta-neptune4max/blob/main/docs/neptune4max/README.md) |
+| Snapmaker U1 | experimental | DIEHARDave | [Install](https://github.com/kilnos-labs/meta-snapmakeru1/blob/main/docs/snapmakeru1/install.md) with the install kit, in releases whose notes say so (from v1.3.1); not the U1 with the newer GD32H757 main board | [docs/snapmakeru1/](https://github.com/kilnos-labs/meta-snapmakeru1/blob/main/docs/snapmakeru1/README.md) |
+| Flashforge Adventurer 5M / 5M Pro | experimental | DIEHARDave | [docs/ad5m/README.md](https://github.com/kilnos-labs/meta-ad5m/blob/main/docs/ad5m/README.md), with the install files in releases whose notes say so (from v1.3.1); installs beside Flashforge's system; the Pro hasn't been tried | [docs/ad5m/](https://github.com/kilnos-labs/meta-ad5m/blob/main/docs/ad5m/README.md) |
+| FLSUN T1 Pro | experimental | DIEHARDave | [docs/flsun/install.md](docs/flsun/install.md): runs from a microSD card, FLSun's system stays on the printer. Not for the regular T1 | [docs/flsunt1/](docs/flsunt1/README.md) |
+| FLSUN V400 | experimental | DIEHARDave | [docs/flsun/install.md](docs/flsun/install.md): runs from a microSD card, FLSun's system stays on the pad | [docs/flsunv400/](docs/flsunv400/README.md) |
 
 Each status is a word, not a colour:
 
@@ -55,7 +58,7 @@ their code is in this repository.
 
 | Start-up | Recovery |
 |---|---|
-| <img src="buildroot/board/ad5x/rootfs-overlay/usr/share/ad5x/logo.jpg" width="400" alt="The Kiln OS start-up screen on an 800x480 panel"> | <img src="buildroot/board/common/recovery/rootfs-overlay/usr/share/ad5x/recovery-logo.jpg" width="400" alt="The recovery OS start-up screen"> |
+| <img src="https://raw.githubusercontent.com/kilnos-labs/meta-ad5x/main/kiln-os/buildroot/board/ad5x/rootfs-overlay/usr/share/ad5x/logo.jpg" width="400" alt="The Kiln OS start-up screen on an 800x480 panel"> | <img src="buildroot/board/common/recovery/rootfs-overlay/usr/share/ad5x/recovery-logo.jpg" width="400" alt="The recovery OS start-up screen"> |
 
 <!-- TODO(owner): screenshots to add, 800x480 captures from the printer
      (no IP addresses, host names or Wi-Fi names in view):
@@ -97,7 +100,7 @@ for if it goes wrong, and how to go back.
   is kiln-host, a Klipper host written in Rust; Python klippy takes over
   when it can't run your setup ([docs/kiln-host.md](docs/kiln-host.md)). Kiln OS writes the tested board firmware itself and puts
   Flashforge's back when you return to stock
-  ([docs/ad5x/mcu-flashing.md](docs/ad5x/mcu-flashing.md)). Mainline's
+  ([docs/ad5x/mcu-flashing.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/mcu-flashing.md)). Mainline's
   safety checks stay on: TMC driver fault checks (off in stock's fork) and
   the default hotend heating check.
 - **Open web and touch interfaces.** Fluidd on port 80 with Moonraker, and
@@ -109,7 +112,7 @@ for if it goes wrong, and how to go back.
   Recovery installs updates, makes and restores backups, and can boot from
   USB ([docs/boot-slots.md](docs/boot-slots.md),
   [docs/recovery-os.md](docs/recovery-os.md),
-  [docs/ad5x/emmc-backup.md](docs/ad5x/emmc-backup.md)).
+  [docs/ad5x/emmc-backup.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/emmc-backup.md)).
 - **Updates from Fluidd.** A **Kiln OS** entry in Fluidd's update manager
   installs new releases through the recovery OS (3-6 minutes). Between
   releases, Klipper and Moonraker can be updated on their own entries as
@@ -184,7 +187,7 @@ start-up, next to Flashforge's system. Kiln OS replaces that system:
 ### The kernel
 
 Kiln OS runs **its own Linux 6.6**, built from Ingenic's X2600 SDK kernel
-with AD5X patches ([kernel-ingenic66/](kernel-ingenic66)). Its drivers are
+with AD5X patches ([kernel-ingenic66/](https://github.com/kilnos-labs/kiln-x2600/tree/main/kiln-os/kernel-ingenic66)). Its drivers are
 built in from source instead of Flashforge's out-of-tree modules:
 
 - the display: an LVDS panel driver for the KX070 and fixes to Ingenic's
@@ -198,7 +201,7 @@ The image also carries an **opt-in mainline Linux 7.3** kernel: Hunter
 Laux's AD5X port of mainline Linux, written to mainline's standards (both
 CPU cores, the display through DRM, eMMC, USB, Ethernet, Wi-Fi, the IFS
 over RS-485, the speaker, the watchdog), plus a few Kiln patches
-([kernel-mainline/](kernel-mainline)). 6.6 stays the default.
+([kernel-mainline/](https://github.com/kilnos-labs/kiln-x2600/tree/main/kiln-os/kernel-mainline)). 6.6 stays the default.
 `ad5x-kernel mainline on` (over SSH, as root) starts 7.3 from the next
 boot, `ad5x-kernel mainline off` goes back to 6.6. A start of 7.3 that
 fails falls back to 6.6 in the same boot, and 6.6 is used until
@@ -215,7 +218,7 @@ the boot flag.
 U-Boot start Kiln's kernel directly, with no Flashforge code in the start,
 and fall back by themselves (7.3, then 6.6, then the recovery OS). It is
 installed only when you ask for it on the recovery screen
-([docs/own-boot-loader.md](docs/own-boot-loader.md)).
+([docs/own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md)).
 
 On Flashforge's boot loader the stock kernel is the safety net: if a start of Kiln's doesn't
 complete (a hang, then a power cycle; or a panic, which reboots by itself),
@@ -239,11 +242,11 @@ The IFS (the AD5X's 4-colour filament system) is driven by a Klipper module,
 `klipper/ad5x/extras/ifs.py`. It handles tool changes, cut, unload and load,
 purge modes, swap tuning and new-spool pre-feed. HelixScreen shows an IFS
 panel. The serial protocol, as far as it is known, is documented in
-[docs/ad5x/ifs-protocol.md](docs/ad5x/ifs-protocol.md). Each IFS behaviour that
+[docs/ad5x/ifs-protocol.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/ifs-protocol.md). Each IFS behaviour that
 differs from stock is listed in
 [docs/deviations-from-stock.md](docs/deviations-from-stock.md).
 If the IFS drops off, it retries every 10 seconds on its own; if it does not
-come back in line, see [docs/ad5x/ifs-troubleshooting.md](docs/ad5x/ifs-troubleshooting.md).
+come back in line, see [docs/ad5x/ifs-troubleshooting.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/ifs-troubleshooting.md).
 
 ### Install, update, recover, go back
 
@@ -252,7 +255,7 @@ come back in line, see [docs/ad5x/ifs-troubleshooting.md](docs/ad5x/ifs-troubles
 > zMod's plugin choices carry over, and saved Wi-Fi networks). Back up your `config` folder and your
 > calibration first. At its first start Kiln OS writes mainline Klipper
 > firmware to both boards by itself; going back to stock writes Flashforge's
-> back ([docs/ad5x/mcu-flashing.md](docs/ad5x/mcu-flashing.md)). Details:
+> back ([docs/ad5x/mcu-flashing.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/mcu-flashing.md)). Details:
 > [docs/install.md](docs/install.md).
 
 - **Install** from the stock firmware (zMod optional) with a FAT32 USB
@@ -269,7 +272,7 @@ come back in line, see [docs/ad5x/ifs-troubleshooting.md](docs/ad5x/ifs-troubles
 - **Serial console**: the mainboard's DEBUG header gives a root shell
   without a network, once Kiln's kernel runs (measure the pins' voltage
   first)
-  ([docs/ad5x/serial-console.md](docs/ad5x/serial-console.md)).
+  ([docs/ad5x/serial-console.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/serial-console.md)).
 - **Back to stock**: Settings > System > Return to Flashforge firmware on
   the touch screen (turn on Settings > Advanced settings first; or the
   recovery screen's Restore stock tile, a stick
@@ -367,7 +370,7 @@ own licences: Klipper, Moonraker, Fluidd and HelixScreen are GPL-3.0, and the
 Linux kernel and U-Boot are GPL-2.0. One folder in this repository is not
 GPL: `klipper/mcu-deps/simplefoc/patches/`, Kiln's changes to
 [SimpleFOC](https://github.com/simplefoc/Arduino-FOC), is MIT, as SimpleFOC is
-(its own [LICENSE](klipper/mcu-deps/simplefoc/patches/LICENSE)). The images contain no Flashforge files. The parts
+(its own [LICENSE](https://github.com/kilnos-labs/meta-creator5/blob/main/kiln-os/klipper/mcu-deps/simplefoc/patches/LICENSE)). The images contain no Flashforge files. The parts
 that only Flashforge can provide (drivers, board tools, the stock kernel)
 come from your own printer at install time and are never in this
 repository or its releases.

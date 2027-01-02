@@ -14,6 +14,8 @@
 #   neptune4max/       the same for the Elegoo Neptune 4 Max's main image
 #                      (buildroot/output-neptune4max), when DIST has its
 #                      update file (tools/release.sh --neptune4max)
+#   ID/, ID-recovery/  the same for the images of a printer ID that DIST has
+#                      the files of (tools/release.sh --printer)
 # and uploads the sources to the GitHub release "sources" (a pre-release, so
 # never "latest", which stable printers read; the test channel takes only
 # vX.Y.Z tags, docs/updates.md). Each
@@ -38,7 +40,8 @@
 #                                        archives in DIST/sources; what is
 #                                        what is in that printer's own
 #                                        kiln-os-TAG-...-licenses.tar.gz
-# Our own packages (ad5x-*, local source) are this repository at TAG.
+# Our own packages (ad5x-*, local source) are this repository at TAG, or a
+# printer's own repository at its pin (tools/printer-repos.toml).
 # SOURCES_DRY=DIR: nothing on GitHub; the archives are written to DIR
 # (SOURCES_HAVE=FILE: names already on GitHub, one per line, not written;
 # tools/autobuild.sh --stage reads them from the "sources" release).
@@ -66,6 +69,15 @@ OUTS=(output output-recovery)
 if compgen -G "$DIST/kiln-os-$TAG-*neptune4max-update.squashfs" > /dev/null; then
 	OUTS+=(output-neptune4max)
 fi
+# The printers of release.sh --printer: their images (one built elsewhere
+# has no build folder here)
+if [ -f "$DIST/devices/manifest" ]; then
+	for p in $(sed -n 's/^device=\([a-z0-9]*\) .*/\1/p' "$DIST/devices/manifest"); do
+		for o in "output-$p" "output-$p-recovery"; do
+			[ ! -d "buildroot/$o" ] || OUTS+=("$o")
+		done
+	done
+fi
 [ -n "$FROM" ] || for o in "${OUTS[@]}"; do
 	[ -d "buildroot/$o" ] || die "no buildroot/$o (build first)"
 	make -C buildroot/src O="$REPO/buildroot/$o" BR2_EXTERNAL="$REPO/buildroot" \
@@ -82,7 +94,8 @@ elif ! gh release view "$SRC_TAG" --repo "$GITHUB_REPO" >/dev/null 2>&1; then
 "The source code of the third-party software in Kiln OS releases (GPL and
 other licences), one archive per package version. Each release's
 \`kiln-os-<version>-licenses.tar.gz\` lists the archives it uses.
-Kiln OS's own code is this repository at the release's tag." >/dev/null ||
+Kiln OS's own code is this repository at the release's tag, with the
+printers' own repositories at the commits in tools/printer-repos.toml." >/dev/null ||
 		die "creating the release $SRC_TAG"
 fi
 [ -n "$DRY" ] || gh release view "$SRC_TAG" --repo "$GITHUB_REPO" --json assets \
@@ -113,6 +126,15 @@ for f in "$DIST"/sources/src-*; do
 	[ -f "$f" ] || continue
 	have "$(basename "$f")" || upload "$f"
 done
+# where_is PATH: the repository that has a path of this tree: this one, or a
+# printer's own (docs/devices.md, "Printer repositories")
+python3 tools/printer_repos.py check >/dev/null ||
+	die "the printers' own files: see above (tools/printer_repos.py overlay --fetch)"
+where_is() {
+	local o
+	o=$(python3 tools/printer_repos.py origin "$1")
+	echo "${o:-this repository at $TAG}"
+}
 LIST=$work/list	# PACKAGE VERSION LICENCE -> archive, for README.txt
 : > "$LIST"
 
@@ -129,7 +151,7 @@ EOF
 	while IFS=$'\t' read -r pkg ver lic kind; do
 		if [ "$kind" = local ]; then
 			printf '%s\t%s\t%s\t%s\n' "$pkg" "$ver" "$lic" \
-				"this repository at $TAG" >> "$LIST"
+				"$(where_is "buildroot/package/$pkg")" >> "$LIST"
 			continue
 		fi
 		d=$li/sources/$pkg-$ver
@@ -158,7 +180,7 @@ if [ -n "$SDK" ]; then
 		rm -f "$work/$a"
 	fi
 	printf '%s\t%s\t%s\t%s\n' linux-ingenic-6.6 "${c:0:12}" GPL-2.0 \
-		"$a (+ kernel-ingenic66/ in this repository at $TAG: patches, config, device tree)" >> "$LIST"
+		"$a (+ kernel-ingenic66/ in $(where_is kernel-ingenic66/build.sh): patches, config, device tree)" >> "$LIST"
 	# chainload.ko: built against kernel.org's 5.10.186 (setup.sh)
 	k=$(sed -n 's/^BR2_PACKAGE_AD5X_KERNEL66_KDIR510="\(.*\)"$/\1/p' buildroot/output/.config)
 	k=${k//'$(HOME)'/$HOME}.tar.xz
@@ -174,11 +196,11 @@ if [ -n "$SDK" ]; then
 		rm -f "$work/$a"
 	fi
 	printf '%s\t%s\t%s\t%s\n' linux 5.10.186 GPL-2.0 \
-		"$a (headers for chainload.ko, kernel-ingenic66/chainload/ in this repository)" >> "$LIST"
+		"$a (headers for chainload.ko, kernel-ingenic66/chainload/ in $(where_is kernel-ingenic66/chainload))" >> "$LIST"
 fi
 
 # The opt-in 7.3 kernel: kernel.org's tarball (kernel-mainline/build.sh pins
-# it) plus kernel-mainline/ in this repository (patches, kiln.config)
+# it) plus kernel-mainline/ (patches, kiln.config)
 if grep -q '^BR2_PACKAGE_AD5X_KERNEL_MAINLINE=y' buildroot/output/.config; then
 	kv=$(sed -n 's/^KVER=//p' kernel-mainline/build.sh)
 	ks=$(sed -n 's/^KSHA256=//p' kernel-mainline/build.sh)
@@ -196,7 +218,7 @@ if grep -q '^BR2_PACKAGE_AD5X_KERNEL_MAINLINE=y' buildroot/output/.config; then
 		rm -f "$work/$a"
 	fi
 	printf '%s\t%s\t%s\t%s\n' linux "$kv" GPL-2.0 \
-		"$a (+ kernel-mainline/ in this repository at $TAG: patches, kiln.config, build.sh)" >> "$LIST"
+		"$a (+ kernel-mainline/ in $(where_is kernel-mainline/build.sh): patches, kiln.config, build.sh)" >> "$LIST"
 fi
 
 # The boards' firmware: upstream Klipper at the commit tools/build_mcu.sh uses
@@ -216,7 +238,7 @@ if ! have "$a"; then
 	rm -f "$work/$a"
 fi
 printf '%s\t%s\t%s\t%s\n' klipper-mcu-firmware "$(cat klipper/mcu-dicts/FLASHED)" GPL-3.0 \
-	"$a (+ klipper/mcu-patches/ and klipper/mcu-configs/ in this repository)" >> "$LIST"
+	"$a (+ klipper/mcu-patches/ and klipper/mcu-configs/ in this repository at $TAG and in the printers' own)" >> "$LIST"
 
 # Fluidd: the image ships its built web files (fluidd.zip)
 fv=$(sed -n 's/^FLUIDD_VERSION = //p' buildroot/package/fluidd/fluidd.mk)
@@ -265,13 +287,18 @@ done
 	echo "Kiln OS $TAG: licences and source code"
 	echo
 	echo "Licence texts: main/licenses/ (main OS) and recovery/licenses/ (recovery OS)."
-	[ ${#OUTS[@]} -eq 2 ] || echo "The Elegoo Neptune 4 Max's main OS: neptune4max/licenses/."
+	case " ${OUTS[*]} " in *" output-neptune4max "*) echo "The Elegoo Neptune 4 Max's main OS: neptune4max/licenses/." ;; esac
+	for o in "${OUTS[@]}"; do
+		case $o in output|output-recovery|output-neptune4max) ;; *) echo "Another printer's image: ${o#output-}/licenses/." ;; esac
+	done
 	echo "Package list with licences and original download sites: */manifest.csv."
 	echo "sha256 of every source file: */legal-info.sha256."
 	echo
 	echo "Source archives: https://github.com/$GITHUB_REPO/releases/tag/$SRC_TAG"
 	echo "Kiln OS's own code and build scripts: https://github.com/$GITHUB_REPO/tree/$TAG"
 	echo "(buildroot/README.md: how to build both images)."
+	python3 tools/release_repos.py pins |
+		while read -r n c u; do echo "The printers' own files, $n: ${u%.git}/tree/$c"; done
 	echo
 	echo "PACKAGE | VERSION | LICENCE | SOURCE"
 	sort -u "$LIST" | awk -F'\t' '{ print $1 " | " $2 " | " $3 " | " $4 }'

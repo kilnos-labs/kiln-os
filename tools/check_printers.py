@@ -18,6 +18,7 @@ The device files themselves are kiln_device.py check's
 usage: python3 tools/check_printers.py [--list]
   --list  print the printers' ids, one per line, and nothing else
 """
+import glob
 import os
 import re
 import sys
@@ -159,13 +160,21 @@ def main():
     bad = [a for a in arms if a[1] not in ids and a[1] != "*"]
     check("case $KILN_PRINTER arms name known printers only (%d arms)" % len(arms),  # noqa: E501
           not bad, bad)
-    # tools/tests.list: every test in tools/ is there, for declared printers
-    listed = {}
-    with open(os.path.join(ROOT, "tools", "tests.list")) as f:
-        for line in f:
-            w = line.split("--")[0].split()
-            if w and not w[0].startswith("#"):
-                listed[w[0]] = w[1:]
+    # tools/tests.list and the printers' repositories' own lists
+    # (tools/tests.d/): every test in tools/ is there, for declared printers
+    listed, twice = {}, []
+    for path in [os.path.join(ROOT, "tools", "tests.list"),
+                 *sorted(glob.glob(os.path.join(ROOT, "tools", "tests.d",
+                                                "*.list")))]:
+        with open(path) as f:
+            for line in f:
+                w = line.split("--")[0].split()
+                if w and not w[0].startswith("#"):
+                    if w[0] in listed:
+                        twice.append(w[0])
+                    listed[w[0]] = w[1:]
+    check("tools/tests.list, tools/tests.d/: a test is in one list, once",
+          not twice, twice)
     tests = sorted(f for f in os.listdir(os.path.join(ROOT, "tools"))
                    if f.startswith("test_") and os.path.isfile(os.path.join(ROOT, "tools", f))  # noqa: E501
                    and f.endswith((".py", ".sh")))

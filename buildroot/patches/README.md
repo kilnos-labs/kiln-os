@@ -1,7 +1,9 @@
 # Patches, by printer
 
 Kiln OS builds one image per printer from the same tree. Every patch series
-is split into folders:
+is split into folders. A printer's folders are in the printer's own
+repository and come into the tree with `tools/printer_repos.py overlay`
+(docs/devices.md, "Printer repositories"):
 
 | Folder | What | Applied |
 |---|---|---|
@@ -60,10 +62,8 @@ Creator 5's boards). U-Boot isn't split yet (below).
 
 ## Not split yet
 
-- `u-boot/patches/` stays flat, not in folders, until it is split: the
-  boot loader's build date comes from the last commit that touched
-  `u-boot/`, so moving its files would offer every AD5X a boot loader
-  update with nothing changed. The X2600 SPL carries the AD5X's start-up
+- `u-boot/patches/` (in `kiln-x2600`) stays flat, not in folders, until it
+  is split. The X2600 SPL carries the AD5X's start-up
   and slot logic (`x2600/spl.c`), so its shared part needs a code change
   first (board hooks), not a move. The Creator 5 boots its stock boot
   loader until then.

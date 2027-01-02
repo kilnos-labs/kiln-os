@@ -9,11 +9,12 @@
 APPS=/data/ad5x/apps
 
 # ver_lt A B: version A is older than B. Both "vX.Y.Z-N-gHASH[-ad5x]"
-# (git describe; N commits after the tag) and "vX.Y.Z[-rcN][+build]" (Kiln
-# OS; a release candidate sorts below its release, rc2 below rc10)
+# (git describe; N commits after the tag) and "vX.Y.Z[-rc.N][+build]"
+# (Kiln OS, -rcN up to v1.3.1; a release candidate sorts below its release,
+# rc.2 below rc.10)
 ver_lt() {
 	awk -v a="$1" -v b="$2" 'function key(v, k,  n, p) {
-		sub(/^v/, "", v); sub(/\+.*/, "", v)
+		sub(/^v/, "", v); sub(/\+.*/, "", v); sub(/-rc\./, "-rc", v)
 		n = split(v, p, /[.-]/)
 		k[1] = p[1] + 0; k[2] = p[2] + 0; k[3] = p[3] + 0
 		k[4] = (n >= 4 && p[4] ~ /^[0-9]+$/) ? p[4] + 0 : 0

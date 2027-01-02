@@ -1,0 +1,206 @@
+# The printers' own repositories (docs/devices.md, "Printer repositories").
+#
+# Each [repos.NAME] is one repository on GitHub:
+#   url     where it is
+#   commit  the pin: 40 hex digits, never a branch or a tag. Without it the
+#           repository isn't used
+#   paths   what may come from it, as paths of this tree. "dir/" is
+#           everything below dir, "*" is any part of one name. A file of
+#           the repository outside them is refused, so a printer's
+#           repository can't change another printer or the shared code
+#
+# The repository's folder kiln-os/ has the files at this tree's own paths
+# (kiln-os/klipper/creator5/print.cfg is klipper/creator5/print.cfg).
+# tools/printer_repos.py lays them over a checkout of this tree. Its pages
+# are in its folder docs/, not in kiln-os/.
+#
+# The lists are wide on purpose: a new file of a printer under its usual
+# names needs no change here. Every repository may add tests (tools/test_*),
+# each with its line in the repository's own list, tools/tests.d/NAME.list;
+# a name this tree or another repository has is refused. A new tool is in
+# tools/PRINTER/ or named for the printer.
+
+[repos.kiln-x2600]
+url = "https://github.com/kilnos-labs/kiln-x2600.git"
+commit = "5b59aa3666ed08d79fcce885f457921c61143d3d"
+paths = [
+	# the Ingenic X2600 and what Flashforge's printers with it share
+	"buildroot/board/flashforge-x2600*/",
+	"buildroot/package/ad5x-bootloader/",
+	"buildroot/package/ad5x-kernel-mainline/",
+	"buildroot/package/ad5x-kernel66/",
+	"buildroot/package/ad5x-memtest/",
+	"buildroot/package/flashforge-x2600*/",
+	"buildroot/platform/x2600/",
+	"kernel-ingenic66/README.md",
+	"kernel-ingenic66/build.sh",
+	"kernel-ingenic66/chainload/",
+	"kernel-ingenic66/diag/",
+	"kernel-ingenic66/flashforge-x2600*",
+	"kernel-ingenic66/panel-kx070.c",
+	"kernel-ingenic66/patches/shared/",
+	"kernel-mainline/README.md",
+	"kernel-mainline/build.sh",
+	"kernel-mainline/check.sh",
+	"kernel-mainline/kiln.config",
+	"kernel-mainline/patches/shared/",
+	"kernel-mainline/tools/",
+	"tools/*x2600_*",
+	"tools/ad5x_unit_cfg.py",
+	"tools/bench/",
+	"tools/flashforge-x2600/",
+	"tools/install/install-lib.sh",
+	"tools/make_install_stick.sh",
+	"tools/test_*",
+	"tools/test_*/",
+	"tools/tests.d/kiln-x2600.list",
+	"u-boot/",
+]
+
+[repos.meta-ad5x]
+url = "https://github.com/kilnos-labs/meta-ad5x.git"
+commit = "ca5a02ddc5abc9b8d343277e2359849260e963d8"
+paths = [
+	"buildroot/board/ad5x*/",
+	"buildroot/configs/ad5x_*",
+	"buildroot/package/ad5x-system/",
+	"buildroot/package/flashforge-ad5x*/",
+	"buildroot/patches/ad5x/",
+	"kernel-ingenic66/ad5x*",
+	"kernel-mainline/patches/ad5x/",
+	"klipper/ad5x/",
+	"klipper/mcu-configs/ad5x-*",
+	"klipper/mcu-dicts/FLASHED",
+	"klipper/mcu-dicts/FLASHED_IFS",
+	"klipper/mcu-dicts/ad5x/",
+	"klipper/mcu-dicts/v*/",
+	"klipper/mcu-firmware/ad5x/",
+	"klipper/mcu-firmware/v*/",
+	"klipper/mcu-patches/ad5x/",
+	"tools/*_ad5x_*",
+	"tools/ad5x/",
+	"tools/ad5x_*",
+	"tools/install/ad5x-install.sh",
+	"tools/fake_ifs.py",
+	"tools/install/ad5x/",
+	"tools/install/flashforge_init.sh",
+	"tools/make_board_diagram.py",
+	"tools/make_rescue_kit.sh",
+	"tools/pty_logger.py",
+	# the tests' helpers: the IFS on a pty, the pty logger
+	"tools/fake_ifs.py",
+	"tools/pty_logger.py",
+	"tools/test_*",
+	"tools/test_*/",
+	"tools/tests.d/meta-ad5x.list",
+]
+
+[repos.meta-creator5]
+url = "https://github.com/kilnos-labs/meta-creator5.git"
+commit = "4a51b5c0f85ee2a45d74c9a974dbc575e1f4f0ce"
+paths = [
+	"buildroot/board/creator5*/",
+	"buildroot/configs/creator5_*",
+	"buildroot/package/creator5-*/",
+	"buildroot/patches/creator5/",
+	"kernel-ingenic66/creator5*",
+	"kernel-ingenic66/creator5/",
+	"klipper/creator5/",
+	"klipper/mcu-configs/creator5-*",
+	"klipper/mcu-deps/simplefoc/",
+	"klipper/mcu-dicts/FLASHED_CREATOR5",
+	"klipper/mcu-dicts/creator5/",
+	"klipper/mcu-firmware/creator5/",
+	"klipper/mcu-patches/creator5/",
+	"tools/*_c5_*",
+	"tools/*_creator5_*",
+	"tools/c5_*",
+	"tools/creator5/",
+	"tools/creator5_*",
+	"tools/fetch_simplefoc.sh",
+	"tools/flash_gd32.py",
+	"tools/install/creator5/",
+	"tools/test_*",
+	"tools/test_*/",
+	"tools/tests.d/meta-creator5.list",
+]
+
+[repos.meta-ad5m]
+url = "https://github.com/kilnos-labs/meta-ad5m.git"
+commit = "710c873572c9fa3645ce441d9be1d475bb335763"
+paths = [
+	"buildroot/board/ad5m*/",
+	"buildroot/configs/ad5m_*",
+	"buildroot/package/ad5m-*/",
+	"buildroot/patches/ad5m/",
+	"buildroot/platform/r528/",
+	"klipper/ad5m/",
+	"klipper/mcu-configs/ad5m-*",
+	"klipper/mcu-dicts/FLASHED_AD5M",
+	"klipper/mcu-dicts/ad5m/",
+	"klipper/mcu-firmware/ad5m/",
+	"klipper/mcu-patches/ad5m/",
+	"tools/*_ad5m_*",
+	"tools/ad5m/",
+	"tools/ad5m_*",
+	"tools/install/ad5m/",
+	"tools/test_*",
+	"tools/test_*/",
+	"tools/tests.d/meta-ad5m.list",
+]
+
+[repos.meta-snapmakeru1]
+url = "https://github.com/kilnos-labs/meta-snapmakeru1.git"
+commit = "0789f9fa401a50d9cfb737d2db01a414cfdae745"
+paths = [
+	"buildroot/board/snapmakeru1*/",
+	"buildroot/configs/snapmakeru1_*",
+	"buildroot/package/snapmakeru1-*/",
+	"buildroot/patches/snapmakeru1/",
+	"buildroot/platform/rk3562/",
+	"klipper/mcu-configs/snapmakeru1-*",
+	"klipper/mcu-dicts/FLASHED_SNAPMAKERU1",
+	"klipper/mcu-dicts/snapmakeru1/",
+	"klipper/mcu-firmware/snapmakeru1/",
+	"klipper/mcu-patches/snapmakeru1/",
+	"klipper/snapmakeru1/",
+	"tools/*_snapmakeru1_*",
+	"tools/*_u1_*",
+	"tools/install/snapmakeru1/",
+	"tools/snapmakeru1/",
+	"tools/snapmakeru1_*",
+	"tools/test_*",
+	"tools/test_*/",
+	"tools/tests.d/meta-snapmakeru1.list",
+	"tools/u1*",
+]
+
+[repos.meta-neptune4max]
+url = "https://github.com/kilnos-labs/meta-neptune4max.git"
+commit = "1b29e4910063f7e489ab16e24f7172c3fe76b481"
+paths = [
+	"buildroot/board/neptune4max*/",
+	"buildroot/configs/neptune4max_*",
+	"buildroot/package/display-connector/",
+	"buildroot/package/neptune4max-*/",
+	# the screen program's own libraries, in no other image
+	"buildroot/package/python-nextion/",
+	"buildroot/package/python-serial-asyncio-fast/",
+	"buildroot/patches/neptune4max/",
+	"buildroot/platform/rk3328/",
+	"klipper/mcu-configs/neptune4max-*",
+	"klipper/mcu-dicts/FLASHED_NEPTUNE4MAX",
+	"klipper/mcu-dicts/neptune4max/",
+	"klipper/mcu-firmware/neptune4max/",
+	"klipper/mcu-patches/neptune4max/",
+	"klipper/neptune4max/",
+	"tools/*_n4m_*",
+	"tools/*_neptune4max_*",
+	"tools/*_neptune_*",
+	"tools/install/neptune4max/",
+	"tools/neptune4max/",
+	"tools/neptune4max_*",
+	"tools/test_*",
+	"tools/test_*/",
+	"tools/tests.d/meta-neptune4max.list",
+]

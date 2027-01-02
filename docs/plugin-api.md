@@ -985,6 +985,7 @@ stable plugin interface.
 | `PAUSE`, `RESUME`, `CLEAR_PAUSE` | Klipper's | 1.19: in a print, homed, with `_KILN_PAUSE_PARK` `enable` on (the default), `PAUSE` retracts `retract` mm, lowers the bed `lift` mm (at least Z5; capped at the bottom switch minus the G-code offset and the mesh's highest point, as `PRINT_END`'s park; the bed already there: no move), then goes into the purge box: out of the box column along Y first, X only at Y 220 or less, into the box along Y. A second `PAUSE` while paused moves nothing. After `standby_wait` minutes the nozzle goes to `standby_temp` when that is lower than its target. `RESUME` after a parked pause: back into the box if the head was moved, `M109` to the higher of the target now and the one before the pause or standby when lower or cooler (5 C), the retract back plus `prime` mm, `_NOZZLE_BRUSH` (its passes by material) when `wipe`, out along Y, Y then X over the print at the park height (or higher, after `M600`), then Klipper's `RESUME` lowers Z and restores the G-code state. Not parked (not homed, not in a print, `enable` off): Klipper's moves as before. AD5X with the IFS: `RESUME` stops with an error, before anything moves, after a failed colour change until its slot is loaded and (unreleased) while the toolhead has no filament; `RESUME FORCE=1` goes on anyway. `CANCEL_PRINT` from a parked pause drops the standby and parks as always | 1.0 |
 | `SET_PAUSE_NEXT_LAYER` | `[ENABLE=1\|0]` `[MACRO=PAUSE]` | Pause when the next layer starts (the next `SET_PRINT_STATS_INFO CURRENT_LAYER=`), once; `MACRO=` the command to run in place of `PAUSE` (`M600`), kept until changed. State: `printer['gcode_macro SET_PRINT_STATS_INFO'].pause_next_layer` (`enable`, `call`). Before 1.24: the zmod-compat plugin's | 1.24 |
 | `SET_PAUSE_AT_LAYER` | `[ENABLE=1\|0]` `[LAYER=<n>]` `[MACRO=PAUSE]` | Pause when layer `LAYER` starts, once; `LAYER=` alone switches it on, `ENABLE=1` alone uses the layer set before. State: `...pause_at_layer` (`enable`, `layer`, `call`). The next layer's pause goes first when both are set. Before 1.24: the zmod-compat plugin's | 1.24 |
+| `KILN_END_FAN` | `[ENABLE=1\|0]` `[SPEED=<%>]` `[TEMP=<C>]` `[TIME=<s>]` `[MIN_TIME=<s>]` `[MATERIALS=<a,b>\|NONE]` `[CANCEL=1\|0]` `[RESET=1]` | Show or set (saved) the part fan after the print; the owner's, a plugin doesn't change it. On a printer whose `PRINT_END` doesn't start the fan it only says so (`docs/print-start.md`) | unreleased |
 | `SET_PRINT_STATS_INFO` | Klipper's (`TOTAL_LAYER=` `CURRENT_LAYER=`) | Klipper's own (renamed `_SET_PRINT_STATS_INFO_BASE`, internal), then the two pauses above when `CURRENT_LAYER=` is given. A file that never sends it never pauses at a layer (`docs/orcaslicer.md`). Before 1.24: the zmod-compat plugin's | 1.24 |
 | `_PRIME_LINE` | `FORCE=1` | Prime line in front of the print area (`variable_prime_line`); macros/ `prime_line.cfg` | 1.0 |
 | `_PURGE_BOX` | | Into the purge box (no offsets applied) | 1.0 |
@@ -1111,7 +1112,7 @@ these; check `'kiln_tools' in printer` first.
 | `IFS_UNLOAD` | `[SLOT=]` `[TEMP=]` `[HOME=1]` | Cut and unload; the lane stays threaded. Refused while `printer.ifs.tube_blocked` (1.9). By hand in a running print: refused, pause first (the print file's own lines pass), from v1.3.1; a plugin's own cancel or end macro started by hand pauses or cancels the print before it calls this. `HOME=1` as `IFS_SWAP` (1.9) | 1.0 |
 | `IFS_EJECT` | `SLOT=` `[HOME=1]` | Pull a slot's filament out of the IFS (unloads the nozzle first when it is the loaded one, then refused by hand in a running print as `IFS_UNLOAD`; `HOME=1` as `IFS_SWAP`, 1.9) | 1.0 |
 | `IFS_PREFEED` | `CHANNEL=` (not the loaded one) | Feed a new spool up to the IFS, as stock does | 1.0 |
-| `IFS_MAP_TOOL` | `TOOL=` `SLOT=`, or `RESET=1` | Tool map for this print | 1.0 |
+| `IFS_MAP_TOOL` | `TOOL=` `SLOT=`, or `RESET=1` | Tool map for this print. Before a print it is the user's pick for the next one, which the color match of `MODE=loaded` keeps; add `AUTO=1` if your plugin matched it, `RESTORE=1` if it puts an old map back | 1.0 |
 | `IFS_FILE_FIRST_TOOL` | | The file printing now: its first tool change, the first `T<n>` line in its first 3000 G-code lines (comment lines not counted, at most 1 MB read), as zMod's `find_t_code`; into `printer.ifs.file_first_tool` (-1: no file, no `T<n>`, or a tool the printer doesn't have), one console line. zmod-compat's `START_PRINT` without `TOOL=` passes it to `PRINT_START TOOL=` | 1.29 |
 | `IFS_MAP_MODE` | `[MODE=fixed\|loaded]` `[ZMOD=1]` | Tool map mode, saved: fixed (`T0`-`T3` -> slots 1-4) or loaded (tools use the slots with filament); `ZMOD=1` puts the mode back at the print's end (zmod-compat's `START_PRINT`); shows it without `MODE` | 1.5 |
 | `IFS_SET_MATERIAL` | `SLOT=` `[TYPE=]` `[COLOR=]` `[TEMP=]`; 1.12: `[SPOOL_ID=]` `[VENDOR=]` `[NAME=]` `[FILAMENT_ID=]` `[BED_TEMP=]` (the spool's details, absent = keep, empty = clear, a new `TYPE=` clears those not given with it; text with spaces or `#` in double quotes; into `lane_data`; see History, 1.12) | Slot material | 1.0 |
@@ -1124,7 +1125,8 @@ these; check `'kiln_tools' in printer` first.
 | `IFS_TUNE` | `[CHANNEL=]` `[SPEED=1]` `[LOAD=1]` `[UNLOAD=1]` `[TUBE=0]` `[TEMP=]` `[HOME=1]` | Swap tuning, all steps; saved in `variables.cfg`. `HOME=1` (1.9) for the unload of a loaded slot, as `IFS_SWAP` | 1.0 |
 | `IFS_TUNE_SPEED`, `IFS_TUNE_LOAD` | `[CHANNEL=]` | One tuning step: the feed speed / each slot's load distance | 1.0 |
 | `IFS_TUNE_UNLOAD` | `[CHANNEL=]` (loads it first when nothing is loaded) `[TUBE=1]` | One tuning step: the unload length | 1.0 |
-| `IFS_TUNE_RESET` | | Forget the tuning | 1.0 |
+| `IFS_TUNE_RESET` | | Forget the tuning (not the speeds set with `IFS_SPEED`) | 1.0 |
+| `IFS_SPEED` | `[TUBE=]` `[NOZZLE=]` `[UNLOAD=]` `[RESET=1]` | AD5X: the speeds the user sets, mm/min (`docs/api.md`); saved as `ifs_set_speed_tube`, `_nozzle`, `_unload`. `IFS_SWAP`, `IFS_LOAD`, `IFS_UNLOAD`, `IFS_EJECT` and `IFS_PREFEED` use them and say their speeds in one console line | unreleased |
 | `IFS_FIND_HEAD_SLOT` | `[TEMP=]` `[SLOT=n]` `[HOME=1]` | Filament in the toolhead from a slot Kiln doesn't know (loaded before the install): cut; retract the extruder alone the unload length; if that cleared the toolhead sensor the slot can't be found this way (the strand goes back, `find_result` `pick`, or `tube` if it stayed above the sensor); else pull each slot with filament back that far, lane only, feeding a wrong one back, until one clears the sensor; that one is fed back to the sensor to confirm, then unloaded. Heats like `IFS_UNLOAD`, to at least `[ifs] find_temp` (240) when a slot it may try has no material. Nothing moves when the toolhead is empty or the slot is known (Kiln loaded it or the user named it: a slot only adopted at startup, `loaded_source` `adopted`, is found like an unknown one, tried first). No slot clears: an error (pull the filament out by hand). A failure or stop after the strand left the sensor sets `tube_blocked` (`find_result` `tube`; the error names the slot when it was known). `SLOT=n`: the user names the slot (recorded as loaded; with `tube_blocked`, or when a power cut left slot n's strand in the tube, lane n is pulled back out of the tube) | 1.9 |
 
 Swap templates in `[ifs]` a plugin may replace (same parameters). A
@@ -1163,6 +1165,15 @@ bounding box; else at the box.
 |---|---|---|---|
 | `RESUME_INTERRUPTED` | `CONFIRM=1`, `FORCE=1` | Continue the print a power cut ended (refused while `printer.ifs.tube_blocked`, 1.9; unreleased: while the toolhead has no filament, or it isn't known whether a colour change's new filament is through to the nozzle, `FORCE=1` goes on; unreleased: once Z was homed or moved since, `printer.ad5x_resume.blocked`); 1.19: arms the nozzle-guard plugin after the file continues (`NOZZLE_GUARD ARM=1`) when it is on | 1.2 |
 | `CLEAR_INTERRUPTED` | | Forget it | 1.2 |
+
+On a delta (`[printer] kinematics: delta`, the FLSun printers) the resume
+homes all towers (`home_all: True` in its config) after warming the nozzle
+to `soften` (140 C), instead of setting Z where it stopped, so there
+`blocked` stays "" when Z moves or is homed, and starting another print
+drops the interrupted one. The saved
+state also keeps the slicer's layer count (`SET_PRINT_STATS_INFO`), which
+the resume sends again after reopening the file; a state saved without it
+resumes as before.
 
 ### Setup wizard and plugins
 
@@ -1228,16 +1239,17 @@ names and parameters within a major version.
 - The tool change and nozzle measurement of printers with several heads
   (docs/multihead/, the Creator 5): `SELECT_TOOL`, `UNSELECT_TOOL`,
   `TOOLCHANGE_INFO`, `TOOL_ALIGN_MEASURE`, `TOOL_ALIGN_RESULTS`,
-  `TOOL_ALIGN_SAVE`, `TOOL_ALIGN_CLEAR`, and the objects `toolchanger` and
+  `TOOL_ALIGN_SAVE`, `TOOL_ALIGN_CLEAR`, `KILN_MOTION_REARM`,
+  `KILN_EXCLUDE`, and the objects `toolchanger` and
   `kiln_multihead_offsets`: for the user, the slicer and the screen, not
   for plugins yet.
-- `KILN_CUT_CALIBRATE` (`[SAVE=0|1] [MARGIN=] [VERBOSE=1]`, `SHOW=1`,
-  `RESET=1`; the cut depth from the cutter sensor, issue #120,
+- `KILN_CUT_CALIBRATE` (`[SAVE=0|1] [MARGIN=] [VERBOSE=1]`, `MEASURE=1`,
+  `SHOW=1`, `RESET=1`; the cut depth from the cutter sensor, issue #120,
   `docs/ad5x/ifs-troubleshooting.md` "Cut"): for the user, not for plugins
   yet. Its result, the save variable `cut_calibration`, replaces
   `_AD5X_UNIT`'s `cut_x_offset` - 2.5 as the cut X when saved, while
   `cut_x_offset` is the one it was measured against and the X is at most
-  1.5 mm deeper or 0.5 mm shallower than that.
+  1.5 mm deeper or 1.5 mm shallower than that (0.5 mm until v1.3.1).
 
 The test `tools/test_plugin_api_doc.py` keeps this list and the code in
 step.
@@ -1277,6 +1289,8 @@ step.
 | `printer['gcode_macro KILN_POWER_OFF_WHEN_COOL']` | `armed`, `phase`, `temp`, `timeout`, `waited`, `print_time` (read only, "Print") | 1.19 |
 | `printer['gcode_macro _KILN_IFS_PURGE']` | The owner's settings (`local.cfg`; read only for plugins) for the pauses of a purge round (ifs.cfg `purge_gcode`): `cool_time` (3; seconds of fan after the push and after the flush) and `heat_time` (3; fan off before the flush), 0-10 | unreleased |
 | `printer['gcode_macro _KILN_IFS_SWAP_WIPE']` | The owner's settings (`local.cfg`; read only for plugins) for the end of each purge round of an IFS swap (ifs.cfg `purge_gcode`): `swap_wipes` (2: stock's two strokes into the purge box and back out to Y220; 0-5), `material_swap_wipes` (`{}`; by the new slot's material type, e.g. `{'PETG': 4}`, keys and types either case), `swap_brush` (0; 1: `_NOZZLE_BRUSH` after the last round), `material_swap_brush` (`{}`, by type, e.g. `{'PETG': 1}`). The new slot's type is `printer.ifs_materials` `slots.<NEW>.type`, else the loaded slot's. Defaults: the moves of before 1.19. A `purge_gcode` replaced in `local.cfg` doesn't use them | 1.19 |
+| `printer['gcode_macro _KILN_END_FAN']` | The owner's settings (their own config; read only for plugins) for the part fan after a print (Discord idea #27; every printer has the macro, the AD5X's and the Neptune 4 Max's print ends start it): `enable` (False), `speed` (100 percent), `cool_temp` (100 C), `max_time` (600 s, at most 1800), `min_time` (0 s), `skip_materials`, `after_cancel` (False). What `KILN_END_FAN` saved wins: `printer.save_variables.variables.kiln_end_fan`, the same names, only those given. `on` is not 0 while it runs. `M106` or `SET_FAN_SPEED` takes the fan over. A print end of a plugin's own starts it with `_KILN_END_FAN START=1` after its park move (`docs/print-start.md`, "Use it on your printer") | unreleased |
+| `printer['gcode_macro _KILN_END_RETRACT']` | AD5X: the owner's setting (`local.cfg`; read only for plugins) `length`, the mm `PRINT_END` pulls back (2.0, at most 10). A print start of a plugin's own pushes `length` - 2 mm more into the nozzle | unreleased |
 | `printer['gcode_macro _KILN_PAUSE_PARK']` | The owner's settings (`local.cfg`; read only for plugins) for the pause park (Discord report #9, `PAUSE` and `RESUME`): `enable` (True; False: no park, `PAUSE`/`RESUME` as before 1.19), `retract` (1.0 mm; 0-10, only when the nozzle can extrude), `lift` (5.0 mm the bed lowers; the park is at least at Z5), `standby_temp` (0: keep the print temperature; else C after `standby_wait`, only when below the target), `standby_wait` (5 minutes; 0 never), `prime` (1.0 mm pushed out at the box on `RESUME` on top of the retract; the two together at most 20), `wipe` (True: `_NOZZLE_BRUSH` on `RESUME`, its `passes` and `material_passes`) | 1.19 |
 | `printer['gcode_macro _CHECK_Z_APPLY']` | `drift` (set to 0 only, "Print start helpers"), `apply_drift`, `max_rise`; 1.14: `auto_max` (read only) | 1.13 |
 | `printer['gcode_macro KILN_Z_MODE']` | `mode` (`mesh`, `auto` or `stock`, 1.19: `none`: what `PRINT_START` does about Z before each print), `source` (`saved` with `KILN_Z_MODE`, `legacy` from `mesh_every_print`/`apply_drift`, `default`); set at Klipper start and by `KILN_Z_MODE`, read only (empty for the first second after a start) | 1.14 |

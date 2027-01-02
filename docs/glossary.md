@@ -76,8 +76,8 @@ filament changer. Its controller (an N32G455) is on `/dev/ttyS4` over
 RS-485. Kiln OS drives it with `klipper/ad5x/extras/ifs.py`, on Flashforge's
 firmware by default, or as a Klipper MCU (Settings > Devices > IFS
 firmware with Settings > Advanced settings on, an owner opt-in;
-[mcu-flashing.md](ad5x/mcu-flashing.md)). See
-[ifs-protocol.md](ad5x/ifs-protocol.md).
+[mcu-flashing.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/mcu-flashing.md)). See
+[ifs-protocol.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/ifs-protocol.md).
 
 **Kiln OS** — The product name. Use it in anything people read.
 
@@ -141,13 +141,13 @@ by `S69ad5x-plugin-boot`. See [plugin-root-hooks.md](plugin-root-hooks.md).
 **SPL** — U-Boot's small first-stage loader in the eMMC. On the AD5X it
 loads the Linux kernel itself (U-Boot proper never runs), reads the boot
 flag, and has no fallback. With Kiln's own boot loader
-([own-boot-loader.md](own-boot-loader.md)) Kiln's SPL starts Kiln's
+([own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md)) Kiln's SPL starts Kiln's
 U-Boot, which retries and falls back.
 
 **Soak** — The bed heat soak: after the bed reaches temperature, the plate
 keeps moving for a while as it heats through. The print start waits for
 it, for the time `BED_SOAK_CALIBRATE` measured on your printer with the
-load cells, else 3 s per degree the bed rose (`klipper/ad5x/extras/ad5x_soak.py`). See
+load cells, else 3 s per degree the bed rose (`klipper/common/extras/ad5x_soak.py`). See
 [print-start.md](print-start.md).
 
 **Stock** — Flashforge's own firmware for the AD5X (software 3.1.0,
@@ -201,7 +201,7 @@ files. Every public build is vendor-free (`tools/check_vendor_free.sh`).
 
 **Weighing board** — The bed's load-cell board on `/dev/ttyS7`, used for
 probing and the soak calibration (`klipper/common/extras/ad5x_weight.py`). See
-[bed-weighing-board.md](ad5x/bed-weighing-board.md).
+[bed-weighing-board.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/bed-weighing-board.md).
 
 **zMod** — ghzserg's mod for the stock AD5X firmware. Kiln OS replaces the
 whole system instead, but prints G-code sliced for zMod

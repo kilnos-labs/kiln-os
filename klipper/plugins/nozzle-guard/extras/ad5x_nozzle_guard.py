@@ -92,6 +92,8 @@ class NozzleGuard:
             self.printer.register_event_handler(ev, self._homing_begin)
         for ev in ("homing:homing_move_end", "homing:home_rails_end"):
             self.printer.register_event_handler(ev, self._homing_end)
+        self.printer.register_event_handler("stepper_enable:motor_off",
+                                            self._motors_off)
         # A file loaded for printing: the last print's own limit and its
         # largest push go
         self.printer.register_event_handler("virtual_sdcard:reset_file",
@@ -141,6 +143,12 @@ class NozzleGuard:
     def _homing_end(self, *args):
         self.homing = max(0, self.homing - 1)
         self.settle_until = self.reactor.monotonic() + self.settle_time
+    def _motors_off(self, *args):
+        # A G28 that fails ("No trigger on stepper_x") sends no end event,
+        # but Klipper switches the motors off after it
+        if self.homing:
+            self.homing = 0
+            self.settle_until = self.reactor.monotonic() + self.settle_time
     def _forget_print_threshold(self, *args):
         if self.print_threshold is not None:
             logging.info("nozzle-guard: this print's limit %.0f g forgotten",
@@ -185,6 +193,8 @@ class NozzleGuard:
         return None
     def _arm(self, state):
         self.armed = True
+        # Homing runs in a command, as this does: none is under way
+        self.homing = 0
         self.pausing = False
         self.count = 0
         # Paused: watching starts once the print resumes (the baseline is

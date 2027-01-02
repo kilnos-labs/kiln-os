@@ -1,14 +1,14 @@
 {
   "comment": "Plugins in their own repositories that this release offers (INSTALL_PLUGIN, HelixScreen Settings > Plugins) and is tested with (tools/test_plugin_repos.sh). components: Moonraker components that must load (test only). commit: every plugin is pinned (40 hex; plugin API 1.17 for Kiln's own); community plugins (not Kiln's own repositories) also need author (tools/test_plugin_catalog.py, docs/plugins.md). os_line and serial: printers fetch a newer signed copy for their os_line without an OS update (UPDATE_PLUGIN_CATALOG, tools/catalog_publish.py, docs/plugins.md \"Plugin list updates\").",
   "os_line": "1.3",
-  "serial": 2026122900,
+  "serial": 2027010100,
   "plugins": [
     {
       "name": "notify",
       "title": "Notifications",
       "description": "Print notifications with a camera photo: Telegram, Discord, ntfy, e-mail and 100+ more (set up with NOTIFY_SETUP)",
       "url": "https://github.com/djvalic/kiln-notify.git",
-      "commit": "917421b21bd1b4dbd10036df218208ab2581791f",
+      "commit": "a21f8bab47536be484e7705e7f666a02277b8fdb",
       "requires_os": "1.3",
       "devices": ["*"],
       "components": ["kiln_notify"]
@@ -29,7 +29,7 @@
       "title": "Report a problem",
       "description": "One file with the logs, versions and settings a bug report needs, private data masked; nothing is sent, you attach it yourself (REPORT_PROBLEM, or Report a problem in Mainsail's menu)",
       "url": "https://github.com/djvalic/kiln-report.git",
-      "commit": "7d9f910cf5808dfe524f0e08c25bb0e02f9819f9",
+      "commit": "641e615eb0dae7f24494fe973fc3b156fe314008",
       "author": "djvalic (Kiln OS)",
       "requires_os": "1.9",
       "devices": ["*"],
@@ -40,9 +40,9 @@
       "title": "Timelapse",
       "description": "Timelapse videos of your prints from the camera (Fluidd's Timelapse tab)",
       "url": "https://github.com/djvalic/kiln-timelapse.git",
-      "commit": "c078312de6a3271562aab6a94fb99030230daf1b",
+      "commit": "17c4fafcfcfb9acb2e33b1f38e8f58f95140614c",
       "requires_os": "1.3",
-      "devices": ["*"],
+      "devices": ["flashforge,ad5x", "flashforge,creator5"],
       "hardware": ["camera"],
       "components": ["timelapse"]
     },
@@ -62,9 +62,9 @@
       "title": "Spool inventory",
       "description": "Spools on the printer itself: microspool, a small Spoolman-compatible server with a web page on port 7912 (with the IFS, also install Spoolman)",
       "url": "https://github.com/djvalic/kiln-microspool.git",
-      "commit": "27f362ec46d577f7b68449824781d40fec9eb79c",
+      "commit": "e3b294bd6848d7445c6bf322eb7f188530252a8d",
       "requires_os": "1.4",
-      "devices": ["*"],
+      "devices": ["flashforge,ad5x", "flashforge,creator5"],
       "components": ["microspool"]
     },
     {
@@ -72,7 +72,7 @@
       "title": "Macro pack",
       "description": "Everyday printer macros for Fluidd and Mainsail (light, preheat, park, purge, IFS, calibration, camera snapshots, restart and switch off, a plugins menu), grouped and coloured in their macro panels",
       "url": "https://github.com/djvalic/kiln-macro-pack.git",
-      "commit": "3fb680654ceef76109a0c06f98a47dbd706f84f3",
+      "commit": "6d6deb5bf5ff447b1d571b219443faaae148ad19",
       "requires_os": "1.12",
       "devices": ["flashforge,ad5x"],
       "components": ["kiln_macro_pack"]
@@ -82,7 +82,7 @@
       "title": "Sequences",
       "description": "See and edit the print start, colour change and print end as blocks, with time estimates and the IFS slots, per file or as the default; Kiln's own sequences run until you switch yours on (editing needs plugin API 1.13)",
       "url": "https://github.com/djvalic/kiln-sequences.git",
-      "commit": "ae6286f3919058f5650d38c3fb947a94362af91f",
+      "commit": "1026049d245165295c1f473306386d05209e5355",
       "requires_os": "1.12",
       "devices": ["flashforge,ad5x"],
       "components": ["kiln_sequences"]
@@ -92,7 +92,7 @@
       "title": "Kiln Fire (slice from your phone)",
       "description": "Slice and print from your phone or any browser, no slicer to install: pick an STL or a 3MF (MakerWorld, Bambu Studio, OrcaSlicer, PrusaSlicer; multicolour plates map each file colour to an IFS slot) and the slots, slicing runs in the browser (Kiri:Moto) with settings for your nozzle size; a Tune page, and Kiln Fire Full with every setting and multicolour. Page on port 8484; runs a root script for its nginx server",
       "url": "https://github.com/djvalic/kiln-webslicer.git",
-      "commit": "26f88280e9e4908dcf2a439e0f55c7546aa4ce7a",
+      "commit": "495a9ca22743ee1de2074e71588e62a11461ef02",
       "requires_os": "1.6",
       "devices": ["flashforge,ad5x"],
       "components": ["webslicer"]
@@ -102,9 +102,9 @@
       "title": "Kiln Edge (filament tuning)",
       "description": "Tune a new filament step by step: short test prints for the first layer (Z offset), pressure advance, flow, temperature, retraction and max volumetric speed, quick or full, with pictures of what to look for. Results are kept per filament; the pressure advance is set whenever that filament loads, and HelixScreen and Kiln Fire get the values. Page in Mainsail's menu; runs a root script to take its menu entry out when switched off",
       "url": "https://github.com/djvalic/kiln-edge.git",
-      "commit": "e15b0b60d6f8b9d046033f7552b9d7b8e43f6cc2",
+      "commit": "470465dda519b5fe49b10b35e644de6a58aa6ae9",
       "requires_os": "1.14",
-      "devices": ["flashforge,ad5x"],
+      "devices": ["flashforge,ad5x", "elegoo,neptune4max"],
       "components": ["kiln_edge"]
     },
     {
@@ -124,7 +124,7 @@
       "title": "Taglet (name tags and gift tags)",
       "description": "Type a name and print a gift tag (To and From) or a door sign from your phone or browser, with Christmas, birthday and other holiday themes, keychain, ornament, candy cane and label templates; one colour, or more where the printer has more than one filament, purging into the purge box or a tower as the printer is set. Page in Mainsail's menu",
       "url": "https://github.com/djvalic/taglet.git",
-      "commit": "2d6be6986c709243bdb0aa92c8e09c823efd6031",
+      "commit": "ac627ca49d6780a0f1e9da87ab13569afb81d752",
       "author": "djvalic",
       "requires_os": "1.22",
       "devices": ["*"],

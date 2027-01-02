@@ -4,7 +4,7 @@
 #
 # usage: tools/release.sh VERSION [--public] [--draft] [--pre] [--no-build]
 #                         [--notes FILE] [--dry-run] [--no-push] [--staged DIR]
-#                         [--neptune4max] [--neptune4max-install]
+#                         [--neptune4max] [--neptune4max-install] [--printer ID]...
 #                         [--device-files DIR]... [--experimental ID]...
 #                         [--experimental-install ID]...
 #   VERSION     vMAJOR.MINOR.PATCH (e.g. v1.0.0). Any suffix, a release
@@ -41,6 +41,13 @@
 #               INSTALL_FILES=yes (docs/releasing.md). With --public it
 #               is refused until tools/publish_sources.sh publishes the
 #               source of what the eMMC image adds (U-Boot, the recovery)
+#   --printer ID  also the files of the printer buildroot/board/ID (the
+#               Creator 5: creator5; repeatable; docs/releasing.md, "One
+#               more printer"), from the images in buildroot/output-ID and,
+#               when its recovery OS installs the updates (package swu),
+#               buildroot/output-ID-recovery (not built here); refused when
+#               they are missing, of another version or printer, or the
+#               main image doesn't carry that recovery OS
 #   --device-files DIR  also the files of a printer built elsewhere, from
 #               the folder its maintainer handed over (repeatable; needs
 #               --public; docs/releasing.md, "Printers built elsewhere").
@@ -89,6 +96,11 @@
 #                                  mainboard's firmware for a microSD card
 #                                  and the kiln-emmc backup and write tool
 #                                  (tools/make_neptune4max_kit.sh)
+#   kiln-os-VERSION-MAKER-MODEL-update.FORMAT (and -install.FORMAT)
+#                                  with --printer: that printer's update file
+#                                  in its device.toml's [updates] package
+#                                  format and, with [release] install, its
+#                                  first install (tools/make_ID_install.sh)
 #   kiln-os-VERSION-update.zip, kiln-os-VERSION-update.swu,
 #   kiln-os-VERSION-neptune4max-update.squashfs
 #                                  with OLD_NAMES=yes (below): the update
@@ -107,19 +119,19 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO"
 
 die() { echo "release: $*" >&2; exit 1; }
-usage() { sed -n '2,55p' "$0"; exit "${1:-2}"; }
+usage() { sed -n '2,60p' "$0"; exit "${1:-2}"; }
 
-# Keep the old file names (docs/releasing.md, "File names"): yes publishes
-# the update files under their old names too (kiln-os-VERSION-update.zip
-# and .swu, kiln-os-VERSION-neptune4max-update.squashfs), so printers on
-# v1.3.0-rc5 and older, which look only for those, still find their
-# updates. The owner's decision (2026-12-16): yes until the owner says to
-# stop; set it to no here then. KILN_RELEASE_OLD_NAMES is for the tests.
-OLD_NAMES=${KILN_RELEASE_OLD_NAMES:-yes}
+# The old file names (docs/releasing.md, "File names"): v1.3.1 was the last
+# release with the update files under their old names too
+# (kiln-os-VERSION-update.zip and .swu,
+# kiln-os-VERSION-neptune4max-update.squashfs), for printers on v1.3.0-rc5
+# and older, which look only for those. KILN_RELEASE_OLD_NAMES=yes makes
+# them again.
+OLD_NAMES=${KILN_RELEASE_OLD_NAMES:-no}
 case $OLD_NAMES in yes|no) ;; *) die "OLD_NAMES: yes or no (got $OLD_NAMES)" ;; esac
 
 VERSION= PUBLIC= DRAFT=false PRE=false BUILD=1 NOTES= DRY= PUSH=1 STAGED= TAGGED= N4M= N4M_INSTALL=
-DEVICES=() DEVOPT=()
+DEVICES=() DEVOPT=() PRINTERS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--public) PUBLIC=1 ;;
@@ -132,6 +144,7 @@ while [ $# -gt 0 ]; do
 	--staged) shift; STAGED=${1:?--staged needs a folder} ;;
 	--neptune4max) N4M=1 ;;
 	--neptune4max-install) N4M_INSTALL=1 ;;
+	--printer) shift; PRINTERS+=("${1:?--printer needs a printer id}") ;;
 	--device-files) shift; DEVICES+=("${1:?--device-files needs a folder}") ;;
 	--experimental|--experimental-install) DEVOPT+=("$1" "${2:?$1 needs a printer id}"); shift ;;
 	-h|--help) usage 0 ;;
@@ -205,6 +218,21 @@ else
 	COMMIT=$(git rev-parse HEAD)
 fi
 PREV=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)	# not the daily klipper-/moonraker- tags
+# Printers in their own repositories (docs/releasing.md, "Printer
+# repositories"): every pin on its repository's main branch and not behind
+# the previous release's, their files allowed and clean, their changes in
+# CHANGELOG.md. Before anything is built or tagged; nothing to do, and
+# nothing said, while tools/printer-repos.toml pins none.
+# KILN_PIN_BACK="NAME ...": the repositories whose pin may go back; a
+# staged build's manifest has the ones it was staged with (pin_back=)
+if [ -f tools/printer-repos.toml ]; then
+	python3 tools/printer_repos.py check >/dev/null ||
+		die "the printers' own files: see above (tools/printer_repos.py overlay --fetch)"
+	[ -z "$STAGED" ] || KILN_PIN_BACK="${KILN_PIN_BACK:-} $(staged pin_back)"
+	back=(); for n in ${KILN_PIN_BACK:-}; do back+=(--allow-back "$n"); done
+	python3 tools/release_repos.py check --prev "$PREV" --version "$VERSION" "${back[@]}" ||
+		die "the printers' repositories: see above; nothing built, nothing tagged"
+fi
 if [ -z "$DRY" ] && [ -n "$PUSH" ]; then
 	[ -f ~/.config/ad5x/gitea.env ] || die "no ~/.config/ad5x/gitea.env"
 	# shellcheck disable=SC1090
@@ -340,6 +368,67 @@ if [ -n "$N4M_INSTALL" ]; then
 	fi
 fi
 
+# The printers of --printer: what their device.toml says, and the same
+# checks as the AD5X's images, so that an image of the wrong printer never
+# gets a printer's name
+pget() { python3 buildroot/board/common/kiln_device.py get "buildroot/board/$1/device.toml" "$2"; }
+incat() {	# IMAGE FILE: a file of a system image
+	case $1 in
+	*.tar) tar -xOf "$1" "./$2" 2>/dev/null || true ;;
+	*.ext4) debugfs -R "cat /$2" "$1" 2>/dev/null || true ;;
+	*) buildroot/output/host/bin/unsquashfs -cat "$1" "$2" 2>/dev/null || true ;;
+	esac
+}
+sysimg() {	# ID: its system image (ext4.xz: unpacked, as the build leaves it;
+	# tar: a printer that keeps its system as a folder)
+	case $(pget "$1" package) in
+	ext4.xz) echo "buildroot/output-$1/images/rootfs.ext4" ;;
+	tar) echo "buildroot/output-$1/images/rootfs.tar" ;;
+	*) echo "buildroot/output-$1/images/rootfs.squashfs" ;;
+	esac
+}
+for id in "${PRINTERS[@]}"; do
+	case $id in ad5x|neptune4max) die "--printer $id: made without it (--neptune4max)" ;; esac
+	pkg=$(pget "$id" package) || die "--printer $id: no buildroot/board/$id/device.toml"
+	img=$(sysimg "$id")
+	[ -f "$img" ] || die "--printer $id: missing $img (build it first with AD5X_VERSION=$VERSION)"
+	ver=$(incat "$img" etc/kiln-version | sed -n 's/^VERSION=//p')
+	[ "$ver" = "$VERSION" ] || die "--printer $id: $img is ${ver:-unversioned}, not $VERSION"
+	name=$(incat "$img" usr/lib/os-release | sed -n 's/^VERSION_CODENAME=//p' | tr -d '"')
+	[ "$name" = "$(pget "$id" codename)" ] || die "--printer $id: $img has VERSION_CODENAME ${name:-none}, not $(pget "$id" codename)"
+	dev=$(incat "$img" etc/kiln/device.json | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' 2>/dev/null || true)
+	[ "$dev" = "$id" ] || die "--printer $id: $img is for ${dev:-an unknown printer}, not $id"
+	[ -z "$PUBLIC" ] || tools/check_vendor_free.sh -q "$img" || die "the $id image contains vendor files"
+	case $pkg in
+	squashfs) ;;
+	tar)	[ -x "buildroot/board/$id/installer/make_package.py" ] ||
+			die "--printer $id: no buildroot/board/$id/installer/make_package.py" ;;
+	ext4.xz)	# board/ID/image/assemble.sh's results: the image
+		# compressed, and the card image with it in slot A
+		command -v debugfs > /dev/null || die "--printer $id: debugfs not installed (e2fsprogs)"
+		card=buildroot/output-$id-image/out
+		[ -f "$card/$id-system.ext4.xz" ] || die "--printer $id: missing $card/$id-system.ext4.xz"
+		[ "$(xz -dc "$card/$id-system.ext4.xz" | sha256sum | cut -d' ' -f1)" = "$(sha256sum < "$img" | cut -d' ' -f1)" ] ||
+			die "--printer $id: $card/$id-system.ext4.xz isn't $img (build the card image again)"
+		if [ "$(pget "$id" install)" = img.xz ]; then
+			[ -f "$card/$id-sdcard.img.xz" ] || die "--printer $id: missing $card/$id-sdcard.img.xz"
+			python3 tools/check_card_image.py "$card/$id-sdcard.img.xz" "$img" ||
+				die "--printer $id: the card image doesn't carry $img (build it again)"
+			[ -z "$PUBLIC" ] || tools/check_vendor_free.sh -q "$card/$id-sdcard.img.xz" ||
+				die "the $id card image contains vendor files"
+		fi ;;
+	swu)	# installed by the recovery OS, which the main image carries
+		rec=buildroot/output-$id-recovery/images/rootfs.squashfs
+		[ -f "$rec" ] || die "--printer $id: missing $rec"
+		name=$(incat "$rec" etc/hwrevision)
+		[ "${name%% *}" = "$(pget "$id" board)" ] || die "--printer $id: $rec is the recovery OS of ${name:-an unknown printer}, not $id"
+		[ "$(incat "$img" usr/share/ad5x/recovery/rootfs.sha256)" = "$(sha256sum < "$rec" | cut -d' ' -f1)" ] ||
+			die "--printer $id: $img doesn't carry $rec (rebuild the main OS after the recovery OS)"
+		[ -z "$PUBLIC" ] || tools/check_vendor_free.sh -q "$rec" || die "the $id recovery image contains vendor files" ;;
+	*)	die "--printer $id: no way here to make an update of package ${pkg:-(none)}" ;;
+	esac
+done
+
 # The printers built elsewhere (--device-files): checked and copied before
 # the artifacts, so a bad folder stops the release early. DIST gets their
 # files, sources/ and devices/ (tools/release_device.py)
@@ -371,6 +460,46 @@ if [ -n "$PUBLIC" ]; then
 		die "the rescue kit contains Flashforge files"
 fi
 [ -z "$N4M" ] || cp "$N4M_SQ" "$DIST/$N4-update.squashfs"
+# The printers of --printer: never under an old name (no such printer ever
+# looked for one). The stage's manifest lines go where
+# release_device.py puts its printers'
+PNOTES=
+for id in "${PRINTERS[@]}"; do
+	pre=$NAME-$(prefix "$id") pkg=$(pget "$id" package) inst=$(pget "$id" install)
+	img=$(sysimg "$id")
+	files="$pre-update.$pkg"
+	case $pkg in
+	swu) tools/make_swu.sh -r "$img" -K -V "$VERSION" -o "$DIST/$files" > /dev/null || die "make_swu.sh failed for $id" ;;
+	ext4.xz) cp "buildroot/output-$id-image/out/$id-system.ext4.xz" "$DIST/$files" ;;
+	tar)	mkdir "$DIST/$id.tmp"
+		"buildroot/board/$id/installer/make_package.py" "$img" "$DIST/$id.tmp" > /dev/null &&
+			mv "$DIST/$id.tmp/$files" "$DIST/$files" || die "make_package.py failed for $id"
+		rm -r "$DIST/$id.tmp" ;;
+	*) cp "$img" "$DIST/$files" ;;
+	esac
+	if [ "$pkg $inst" = "ext4.xz img.xz" ]; then	# checked above
+		files="$files $pre-install.$inst"
+		cp "buildroot/output-$id-image/out/$id-sdcard.img.xz" "$DIST/$pre-install.$inst"
+	elif [ -n "$inst" ]; then
+		files="$files $pre-install.$inst"
+		UNSQUASHFS=$REPO/buildroot/output/host/bin/unsquashfs "tools/make_${id}_install.sh" \
+			-r "$img" -V "$VERSION" -o "$DIST/$pre-install.$inst" > /dev/null ||
+			die "make_${id}_install.sh failed"
+		[ -z "$PUBLIC" ] || tools/check_vendor_free.sh -q "$DIST/$pre-install.$inst" ||
+			die "the $id install file contains vendor files"
+	fi
+	mkdir -p "$DIST/devices"
+	echo "device=$id $files" >> "$DIST/devices/manifest"
+	PNOTES+=$(
+		echo "$(pget "$id" name) ($(pget "$id" status), only for this printer):"
+		[ -z "$inst" ] || echo "\`$pre-install.$inst\` is the first install; read $(pget "$id" first_install) first."
+		echo "\`$pre-update.$pkg\` is its Kiln OS update. Updates are"
+		echo "off on this printer until its owner turns them on (\`/data/ad5x/os-updates.enable\`)."
+		pget "$id" release_notes
+		echo .
+	)
+	PNOTES=${PNOTES%.}$'\n'
+done
 # The update files under their old names too (OLD_NAMES, above): the same
 # bytes, for printers that look only for the old name
 if [ "$OLD_NAMES" = yes ]; then
@@ -450,6 +579,7 @@ else
 			echo "module first: that backup is the way back. See docs/neptune4max/install.md."
 			echo
 		fi
+		printf '%s' "$PNOTES"
 		if [ -f "$DIST/devices/notes.md" ]; then
 			cat "$DIST/devices/notes.md"
 			echo
@@ -480,6 +610,19 @@ fi	# not a staged build
 echo "release: artifacts in $DIST:"
 ( cd "$DIST" && ls -l "$NAME"-* SHA256SUMS RELEASE_NOTES.md | awk '{print "  " $5 "\t" $9}' )
 
+# GitHub's text needs an install guide for every printer: missing ones stop
+# the release here, before the tag. A stage's publish looks in the public
+# export, which publish_github.sh links into
+if [ -n "$PUBLIC" ]; then
+	tree=.
+	if [ -n "$STAGED" ] && [ -z "$DRY" ]; then
+		tree=$(mktemp -d)
+		tools/export_public.sh "$tree" > /dev/null || die "export_public.sh failed its checks"
+	fi
+	ls "$DIST" | python3 tools/release_text.py "$VERSION" OWNER/REPO --tree "$tree" --check ||
+		die "no install guide for a printer, see above"
+	[ "$tree" = . ] || rm -rf "$tree"
+fi
 [ -n "$DRY" ] && { echo "release: dry run, no tag, nothing uploaded"; exit 0; }
 
 # --- Tag, push, Gitea release ------------------------------------------------

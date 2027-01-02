@@ -53,11 +53,11 @@ HELIXSCREEN_POST_EXTRACT_HOOKS += HELIXSCREEN_GIT_INIT
 # IFS firmware switch). Upstream's unified MIPS target also serves the K1.
 # CROSS_COMPILE is a bare prefix (host/bin is on PATH): libnl's configure
 # derives --host from it.
-# armv7 (BR2_arm: the Adventurer 5M): upstream's Buildroot armv7 target
+# armv7 (BR2_arm: the Adventurer 5M, the FLSUN T1 and V400): upstream's Buildroot armv7 target
 # (PLATFORM_TARGET=ad5m-br: dynamic glibc and no host -L path, which
 # Buildroot's compiler wrapper refuses; the plain armv7 target adds one)
 # with the unified armv7 target's flags (HELIX_PLATFORM_ARMV7) and font
-# tiers. HELIX_HAS_IFS=1: ad5m-br has 0, but Kiln's patches use the IFS
+# tiers (micro and tiny for the T1's 480x272 panel). HELIX_HAS_IFS=1: ad5m-br has 0, but Kiln's patches use the IFS
 # backend unconditionally (the AD5X wizard, 0001); it stays idle on a
 # printer without an IFS. HELIX_HAS_LABEL_PRINTER=1: ad5m-br has 0, but
 # helixscreen 1.2.0-beta.1's web_setup_labels.cpp calls the label printer
@@ -105,6 +105,16 @@ HELIXSCREEN_MAKE_OPTS = \
 	SKIP_OPTIONAL_DEPS=1 \
 	NO_COLOR=1
 
+# A printer whose image has a sound card and aplay (the V400's codec):
+# HelixScreen's PCM pipe sound backend, which streams to a player started
+# only for a burst of sound (patch 0172; upstream builds it into its MIPS
+# target only). S70helixscreen names the player (HELIX_PCM_PLAYER), so the
+# screen follows the printer's chosen output. Not its ALSA backend: that
+# keeps the card open for as long as the screen runs.
+ifeq ($(BR2_PACKAGE_ALSA_UTILS_APLAY),y)
+HELIXSCREEN_MAKE_OPTS += HELIX_PCM_PIPE=yes
+endif
+
 # CC and CXX in the environment (not on the command line): the host's
 # compilers for upstream's host-side checks. Without them, from 1.2.0-beta.1
 # on, the Makefile takes clang++ as its default compiler wherever the build
@@ -136,6 +146,11 @@ HELIXSCREEN_PRINTER_IMAGES = flashforge-creator-5*
 HELIXSCREEN_UNIT_IMAGES = none
 else ifeq ($(call qstrip,$(BR2_KILN_PRINTER)),ad5m)
 HELIXSCREEN_PRINTER_IMAGES = flashforge-adventurer-5m*
+else ifeq ($(call qstrip,$(BR2_KILN_PRINTER)),flsunt1)
+HELIXSCREEN_PRINTER_IMAGES = flsun-t1*
+HELIXSCREEN_UNIT_IMAGES = none
+else ifeq ($(call qstrip,$(BR2_KILN_PRINTER)),flsunv400)
+HELIXSCREEN_PRINTER_IMAGES = flsun-delta*
 HELIXSCREEN_UNIT_IMAGES = none
 else
 HELIXSCREEN_PRINTER_IMAGES = flashforge-adventurer-5x*

@@ -12,8 +12,9 @@
 // Touches are written into the touch panel's own evdev node (no uinput in
 // this kernel); the screen reads them like real ones. HelixScreen maps raw
 // panel values to pixels in two steps, inverted here from its settings.json:
-// the linear touch_range scale (LVGL evdev), then the affine calibration
-// (a..f, rotation 0). Re-read when settings.json changes.
+// the linear touch_range scale (LVGL evdev; without one, the panel's own
+// ABS_X/ABS_Y range), then the affine calibration (a..f, rotation 0).
+// Re-read when settings.json changes.
 //
 // A screen drawn rotated (settings.json display.rotate: the Creator 5's
 // panel is portrait, 480x800, and HelixScreen draws the landscape screen
@@ -64,9 +65,17 @@
 #include <drm/drm_mode.h>
 #include <jpeglib.h>
 
-// Linux 5.4 headers (the Adventurer 5M) are older than this ioctl
+// Older kernel headers (the FLSUN V400's 4.9, the Adventurer 5M's
+// 5.4): no GETFB2
+// (5.17; its number and struct are stable ABI) and the input_event time
+// as a struct timeval (input_event_sec/usec came with 4.16, the same
+// fields when time_t is 32-bit)
 #ifndef DRM_IOCTL_MODE_GETFB2
 #define DRM_IOCTL_MODE_GETFB2 DRM_IOWR(0xCE, struct drm_mode_fb_cmd2)
+#endif
+#ifndef input_event_sec
+#define input_event_sec time.tv_sec
+#define input_event_usec time.tv_usec
 #endif
 
 static const char *fbdev = "/dev/fb0";
@@ -118,7 +127,7 @@ static uint8_t channel(uint32_t px, const struct fb_bitfield *f)
 // The pixels of one frame and how to read them
 struct frame {
 	const uint8_t *base;
-	unsigned w, h, bpp;	// bpp in bytes: 2 or 4
+	unsigned w, h, bpp;	// bpp in bytes: 2, 3 or 4
 	int rot;		// display.rotate: 0, 90, 180 or 270
 	size_t pitch;
 	struct fb_bitfield red, green, blue;
@@ -190,8 +199,14 @@ static int encode(const struct frame *f, unsigned char **out, size_t *out_len)
 			unsigned x, y;
 			upright_to_fb(f->rot, f->w, f->h, u, v, &x, &y);
 			const uint8_t *src = f->base + (size_t)y * f->pitch;
-			uint32_t px = f->bpp == 4 ? ((const uint32_t *)src)[x]
-						  : ((const uint16_t *)src)[x];
+			uint32_t px;
+			if (f->bpp == 4)
+				px = ((const uint32_t *)src)[x];
+			else if (f->bpp == 3)	// packed, little-endian (24bpp fbdev)
+				px = src[x * 3] | src[x * 3 + 1] << 8
+				     | (uint32_t)src[x * 3 + 2] << 16;
+			else
+				px = ((const uint16_t *)src)[x];
 			row[u * 3] = channel(px, &f->red);
 			row[u * 3 + 1] = channel(px, &f->green);
 			row[u * 3 + 2] = channel(px, &f->blue);
@@ -215,7 +230,8 @@ static int fb_grab(unsigned char **out, size_t *out_len, int rot)
 	if (fb_fd < 0 || ioctl(fb_fd, FBIOGET_VSCREENINFO, &var) < 0)
 		return -1;
 	f.bpp = var.bits_per_pixel / 8;
-	if (f.bpp != 2 && f.bpp != 4)
+	// 3: the FLSun V400 Speeder Pad's panel (Allwinner fbdev, 24bpp BGR)
+	if (f.bpp != 2 && f.bpp != 3 && f.bpp != 4)
 		return -1;
 	if ((size_t)(var.yoffset + var.yres) * fix.line_length > fb_len)
 		var.yoffset = 0;
@@ -363,6 +379,11 @@ static int cal_valid;
 static int range[4];				// min_x max_x min_y max_y
 static int range_valid;
 static int range_swap;				// touch_range swap_axes
+// The panel's own ABS_X/ABS_Y min and max (EVIOCGABS), what LVGL evdev
+// scales from when settings.json has no touch_range: the FLSUN V400's
+// Goodix reports 0..799 x 0..479 for its 1024x600 screen
+static int panel[4];
+static int panel_valid;
 
 // Number after "key": directly inside the object that follows "section":
 // (enough for HelixScreen's settings.json; not a general JSON parser).
@@ -489,24 +510,41 @@ static int is_touchscreen(int fd)
 	    && TEST_BIT(ABS_Y, abs);
 }
 
+// The panel's axis ranges, read once its node is open
+static int panel_range(int fd)
+{
+	struct input_absinfo ax, ay;
+	if (fd >= 0 && ioctl(fd, EVIOCGABS(ABS_X), &ax) == 0
+	    && ioctl(fd, EVIOCGABS(ABS_Y), &ay) == 0
+	    && ax.maximum > ax.minimum && ay.maximum > ay.minimum) {
+		panel[0] = ax.minimum;
+		panel[1] = ax.maximum;
+		panel[2] = ay.minimum;
+		panel[3] = ay.maximum;
+		panel_valid = 1;
+	}
+	return fd;
+}
+
 static int find_touch(void)
 {
 	char path[64], name[128];
 	int i, fd, pass;
 	if (touchdev)
-		return open(touchdev, O_WRONLY);
-	// First a device with "touch" in its name, as before; then, since not
-	// every touch driver says so (the Snapmaker U1's is "generic ft5x06
-	// (0a)"), a device with BTN_TOUCH and absolute X and Y
+		return panel_range(open(touchdev, O_WRONLY));
+	// First a device with "touch" in its name, as before ("gt9xx_ts": the
+	// FLSUN V400's, FLSun's 4.9 kernel); then, since not every touch
+	// driver says so (the Snapmaker U1's and the FLSUN T1's are "generic
+	// ft5x06 (0a)"), a device with BTN_TOUCH and absolute X and Y
 	for (pass = 0; pass < 2; pass++) {
 		for (i = 0; i < 16; i++) {
 			snprintf(path, sizeof(path), "/dev/input/event%d", i);
 			if ((fd = open(path, O_RDWR)) < 0)
 				continue;
 			if (pass == 0 ? ioctl(fd, EVIOCGNAME(sizeof(name)), name) > 0
-					&& strstr(name, "ouch")
+					&& (strstr(name, "ouch") || strstr(name, "gt9xx"))
 				      : is_touchscreen(fd))
-				return fd;
+				return panel_range(fd);
 			close(fd);
 		}
 	}
@@ -560,6 +598,12 @@ static void to_raw(double sx, double sy, int *rx, int *ry)
 		// swap_axes: LVGL takes x from ABS_Y and y from ABS_X
 		*rx = range_swap ? y : x;
 		*ry = range_swap ? x : y;
+	} else if (panel_valid) {
+		// no touch_range: LVGL evdev scales the panel's own range
+		int x = roundi(panel[0] + px * (panel[1] - panel[0]) / (screen_w - 1));
+		int y = roundi(panel[2] + py * (panel[3] - panel[2]) / (screen_h - 1));
+		*rx = clampi(x, panel[0], panel[1]);
+		*ry = clampi(y, panel[2], panel[3]);
 	} else {
 		*rx = (int)px;
 		*ry = (int)py;

@@ -13,7 +13,7 @@ not yet in the public copy on GitHub.
 - [updates.md](updates.md): how releases are made and how the printer installs them.
 - [sponsoring.md](sponsoring.md): sponsoring Kiln OS, and what it does and doesn't mean.
 - [recovery-os.md](recovery-os.md): the recovery system in slot A: updates, backup, restore, USB rescue.
-- [own-boot-loader.md](own-boot-loader.md): Kiln's own boot loader (opt-in): known boards, the risk, installing it from the recovery OS, building it yourself, going back.
+- [own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md): Kiln's own boot loader (opt-in): known boards, the risk, installing it from the recovery OS, building it yourself, going back.
 - [deviations-from-stock.md](deviations-from-stock.md): every behaviour that differs from stock, what to watch for, how to go back.
 - [config-layout.md](config-layout.md): which Klipper config file holds what, and which ones you edit.
 - [print-start.md](print-start.md): what happens at the start of a print (mesh, prime line, heat soak).
@@ -21,7 +21,7 @@ not yet in the public copy on GitHub.
 - [plugins.md](plugins.md): switching plugins on and off, installing them.
 - [zmod-compat.md](zmod-compat.md): printing G-code made for zMod and Bambufy.
 - [zmod-and-kiln-os.md](zmod-and-kiln-os.md): how Kiln OS differs from zMod, and what it owes to it.
-- [creator5/opencreator-and-kiln-os.md](creator5/opencreator-and-kiln-os.md): how Kiln OS on the Creator 5 differs from OpenCreator, and what it owes to it.
+- [creator5/opencreator-and-kiln-os.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/opencreator-and-kiln-os.md): how Kiln OS on the Creator 5 differs from OpenCreator, and what it owes to it.
 - [borrowed.md](borrowed.md): every piece Kiln OS takes from zMod, Kalico and OpenCreator, with source, license and changes.
 - [orcaslicer.md](orcaslicer.md): OrcaSlicer with Kiln OS.
 - [ifs-purge-tuning.md](ifs-purge-tuning.md): shorter purges and faster colour changes on the AD5X, and how to measure the values.
@@ -73,38 +73,53 @@ Each printer's hardware and stock behaviour has its own folder.
 
 ### Flashforge AD5X (`ad5x/`)
 
-- [ad5x/pinout.md](ad5x/pinout.md): the connectors on the main board (J5, J8, J19, J28 and others), their pins and voltages, by alexshev86.
-- [ad5x/img/board-diagram.png](ad5x/img/board-diagram.png): a block diagram of how the main board's parts connect, by jolting (drawn by `tools/make_board_diagram.py`).
-- [ad5x/mcu-flashing.md](ad5x/mcu-flashing.md): how the boards are flashed, by stock and by Kiln OS, and the way back.
+- [ad5x/pinout.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/pinout.md): the connectors on the main board (J5, J8, J19, J28 and others), their pins and voltages, by alexshev86.
+- [ad5x/img/board-diagram.png](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/img/board-diagram.png): a block diagram of how the main board's parts connect, by jolting (drawn by `tools/make_board_diagram.py`).
+- [ad5x/mcu-flashing.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/mcu-flashing.md): how the boards are flashed, by stock and by Kiln OS, and the way back.
 - [motion-mcu.md](motion-mcu.md): the stock board firmware (control 1.1.1) and what it is built from. *(private for now)*
-- [ad5x/ifs-protocol.md](ad5x/ifs-protocol.md): the IFS serial protocol, as far as it is known.
-- [ad5x/ifs-troubleshooting.md](ad5x/ifs-troubleshooting.md): when the IFS drops off.
-- [ad5x/bed-weighing-board.md](ad5x/bed-weighing-board.md): the load-cell board and stock's Z routine.
-- [ad5x/klipper-fork-diff.md](ad5x/klipper-fork-diff.md): what Flashforge changed in its Klipper fork and what replaces it.
+- [ad5x/ifs-protocol.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/ifs-protocol.md): the IFS serial protocol, as far as it is known.
+- [ad5x/ifs-troubleshooting.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/ifs-troubleshooting.md): when the IFS drops off.
+- [ad5x/bed-weighing-board.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/bed-weighing-board.md): the load-cell board and stock's Z routine.
+- [ad5x/klipper-fork-diff.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/klipper-fork-diff.md): what Flashforge changed in its Klipper fork and what replaces it.
 - [boot-slots.md](boot-slots.md): the SPL and the eMMC layout (also listed above).
-- [ad5x/emmc-repair.md](ad5x/emmc-repair.md): checking, backing up and repairing the eMMC from a Linux PC over USB (J28), when nothing on it starts.
-- [ad5x/serial-console.md](ad5x/serial-console.md): the mainboard's DEBUG header (UART0, 3.3 V): our kernel's console and a root login without a network, and why everything before our kernel is silent there.
-- [ad5x/emmc-backup.md](ad5x/emmc-backup.md): how the first unit's eMMC was backed up (lab notes).
+- [ad5x/emmc-repair.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/emmc-repair.md): checking, backing up and repairing the eMMC from a Linux PC over USB (J28), when nothing on it starts.
+- [ad5x/serial-console.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/serial-console.md): the mainboard's DEBUG header (UART0, 3.3 V): our kernel's console and a root login without a network, and why everything before our kernel is silent there.
+- [ad5x/emmc-backup.md](https://github.com/kilnos-labs/meta-ad5x/blob/main/docs/ad5x/emmc-backup.md): how the first unit's eMMC was backed up (lab notes).
 
 ### Flashforge Creator 5 / 5 Pro (`creator5/`)
 
-**Experimental.** Kiln OS doesn't run on the Creator 5 yet: the port is in bring-up, no install or update files are published for it, and nothing in this folder is for a printer you rely on.
+**Experimental.** Kiln OS runs on one Creator 5 Pro. Releases have install and update files from v1.3.1 on; Kiln OS writes its own firmware to the printer's four boards at its first start. The install file has not been tried on a printer yet. Nothing in this folder is for a printer you rely on.
 
-- [creator5/README.md](creator5/README.md): what the port covers, its state, and the plan.
-- [creator5/changes.md](creator5/changes.md): what changed for it since v1.3.1-rc8.
-- [creator5/hardware.md](creator5/hardware.md): the boards, MCUs, buses and pins, as the stock firmware shows them.
-- [creator5/emmc-layout.md](creator5/emmc-layout.md): the stock eMMC partitions and boot chain.
-- [creator5/stock-klipper.md](creator5/stock-klipper.md): the stock Klipper configuration, and what each part needs on mainline.
-- [creator5/bring-up.md](creator5/bring-up.md): testing Kiln's kernel from RAM, safely: how it works and the log of each run.
-- [creator5/tool-lock.md](creator5/tool-lock.md): the tool lock: half-seated tools no switch shows, the measurements, the second squeeze, when to calibrate again.
-- [creator5/klipper.md](creator5/klipper.md): the draft mainline Klipper config and the main board's motor setup module: what is mapped from stock, what is left out and why, open questions, the test order.
+- [creator5/README.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/README.md): what the port covers, its state, and the plan.
+- [creator5/first-install.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/first-install.md): the first install from Flashforge's firmware, and what was tested.
+- [creator5/changes.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/changes.md): what changed for it since v1.3.1-rc8.
+- [creator5/hardware.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/hardware.md): the boards, MCUs, buses and pins, as the stock firmware shows them.
+- [creator5/emmc-layout.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/emmc-layout.md): the stock eMMC partitions and boot chain.
+- [creator5/stock-klipper.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/stock-klipper.md): the stock Klipper configuration, and what each part needs on mainline.
+- [creator5/bring-up.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/bring-up.md): testing Kiln's kernel from RAM, safely: how it works and the log of each run.
+- [creator5/tool-lock.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/tool-lock.md): the tool lock: half-seated tools no switch shows, the measurements, the second squeeze, when to calibrate again.
+- [creator5/klipper.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/klipper.md): the draft mainline Klipper config and the main board's motor setup module: what is mapped from stock, what is left out and why, open questions, the test order.
 
 ### Flashforge Adventurer 5M (`ad5m/`)
 
 **Experimental**; no install files are published.
 
-- [ad5m/device.md](ad5m/device.md): the printer at a glance (generated from its `device.toml`).
-- [ad5m/README.md](ad5m/README.md): what works, how the image is built, installed, updated and removed, and what differs on a printer with 128 MB.
+- [ad5m/device.md](https://github.com/kilnos-labs/meta-ad5m/blob/main/docs/ad5m/device.md): the printer at a glance (generated from its `device.toml`).
+- [ad5m/README.md](https://github.com/kilnos-labs/meta-ad5m/blob/main/docs/ad5m/README.md): what works, how the image is built, installed, updated and removed, and what differs on a printer with 128 MB.
+
+### FLSun deltas: FLSUN T1 Pro, V400 (`flsun/`, `flsunt1/`, `flsunv400/`)
+
+**Experimental.** Kiln OS runs from a microSD card on both; FLSun's own
+system stays on the eMMC.
+
+- [flsun/README.md](flsun/README.md): Kiln OS on FLSun's deltas, what works and what differs between the two.
+- [flsun/install.md](flsun/install.md): writing the card, the first start, the mainboard firmware question.
+- [flsun/setup-and-print.md](flsun/setup-and-print.md): the config layers, the printers' own values, calibration and the first print.
+- [flsun/wifi.md](flsun/wifi.md): Ethernet and Wi-Fi.
+- [flsun/updates.md](flsun/updates.md): the A/B slots on the card, updates, and the way back from a failed one.
+- [flsun/return-to-stock.md](flsun/return-to-stock.md): back to FLSun's system.
+- [flsunt1/README.md](flsunt1/README.md), [flsunt1/hardware.md](flsunt1/hardware.md), [flsunt1/bring-up.md](flsunt1/bring-up.md): the T1's Linux board (Rockchip RV1109), its hardware, and how its image is built.
+- [flsunv400/README.md](flsunv400/README.md), [flsunv400/hardware.md](flsunv400/hardware.md), [flsunv400/bring-up.md](flsunv400/bring-up.md): the V400's Speeder Pad (Allwinner A133), its hardware, and how its image is built.
 
 ## Internal notes
 

@@ -157,7 +157,7 @@ that, Kiln OS installs and the printer can't print.
 - [ ] Code taken from elsewhere is in [borrowed.md](borrowed.md).
 - [ ] New commands and status fields are in [plugin-api.md](plugin-api.md), with the
       API version.
-- [ ] Tests are in `tools/tests.list` and run without the printer. What can damage a
+- [ ] Tests are in the repository's `kiln-os/tools/tests.d/` list and run without the printer. What can damage a
       printer is tried in a simulator first.
 - [ ] `CHANGELOG.md` says what changes for an owner. Entries of old releases stay as
       they are.

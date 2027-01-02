@@ -282,7 +282,7 @@ calls `BED_MESH_CALIBRATE` and `LINE_PURGE` (or `VORON_PURGE`) after
 `PRINT_START`, which has already meshed the print area and drawn the
 prime line. While a print runs, such a second call is skipped, with one
 console line saying why ("BED_MESH_CALIBRATE skipped: PRINT_START already
-meshed the bed for this print ..."). `klipper/ad5x/extras/ad5x_config.py`
+meshed the bed for this print ..."). `klipper/common/extras/ad5x_config.py`
 wraps these commands at Klipper start, whoever defines them (Kiln,
 zmod-compat, KAMP), and reads what the print already did from
 `_KILN_START_DONE` (`klipper/ad5x/ad5x.cfg`): the print's time when
@@ -378,7 +378,7 @@ probe, the mesh or an IFS swap that is running finishes first. The
 park, the print shows as cancelled. The console shows "Print start
 cancelled" once per macro level.
 
-## Bed heat soak (`klipper/ad5x/extras/ad5x_soak.py`)
+## Bed heat soak (`klipper/common/extras/ad5x_soak.py`)
 
 Before measuring, `BED_SOAK_CALIBRATE` now prepares the nozzle automatically:
 home, warm brushing at the purge box, cooling to `NOZZLE` (140 C by
@@ -506,6 +506,123 @@ their checks are in `docs/plugin-api.md`.
   error. Without the power-relay plugin (a mains relay that opens after
   Kiln OS powers off) only the system halts: the power supply and its
   fans stay on until the switch.
+
+## After the print: part fan and a longer retract
+
+`PRINT_END` switches the heaters off and parks; the nozzle is still hot then
+and oozes, which can leave a long string between the part and the nozzle
+(Discord idea #27). Two things help, both off by default.
+
+### Part fan: `KILN_END_FAN`
+
+The part fan runs once the head has parked, until the nozzle is cool. Switch
+it on in the console, or with the macro's fields in Fluidd or Mainsail (group
+During print):
+
+```
+KILN_END_FAN ENABLE=1
+KILN_END_FAN SPEED=60 TIME=300
+KILN_END_FAN
+```
+
+The last one shows the settings. They are saved (`kiln_end_fan` in
+`variables.cfg`), stay after a restart or an update, and count at once, also
+for a fan that is running.
+
+| Parameter | In your config | Default | What |
+|---|---|---|---|
+| `ENABLE=` | `variable_enable` | 0 | 1 on, 0 off |
+| `SPEED=` | `variable_speed` | 100 | fan speed in percent, 30 to 100 (a fan may not turn with less) |
+| `TEMP=` | `variable_cool_temp` | 100 | off once the nozzle is down to this, 40 to 250 °C |
+| `TIME=` | `variable_max_time` | 600 | off after this many seconds at the latest, 10 to 1800 |
+| `MIN_TIME=` | `variable_min_time` | 0 | on for at least this many seconds, also with a nozzle that is cool already; not more than `TIME` |
+| `MATERIALS=` | `variable_skip_materials` | `ABS,ASA,PC,PA,PAHT,PPA,PPS,PP,NYLON,HIPS` | no fan after these, a cold draught can warp the part; commas, no spaces. `NONE`: a fan after every material |
+| `CANCEL=` | `variable_after_cancel` | 0 | 1: after a cancelled print too |
+| `RESET=1` | | | forgets what was saved |
+
+The second column is for your own config (`local.cfg` on the AD5X,
+`printer.cfg` or a `user-*.cfg` file on the Neptune 4 Max), for example:
+
+```
+[gcode_macro _KILN_END_FAN]
+variable_enable: True
+variable_skip_materials: 'ABS,ASA'
+```
+
+A value saved with `KILN_END_FAN` wins over it; only the ones you gave are
+saved.
+
+- The material: `ABS` also means `ABS-GF` or `ABS+`. Kiln knows it from the
+  loaded IFS slot, or from the print start when your slicer passes it:
+  `MATERIAL="{filament_type[initial_tool]}"` on the `PRINT_START` line
+  (OrcaSlicer), or on the `START_PRINT` line with zmod-compat. If it isn't
+  known, the fan runs. When it stays off because of the material, the console
+  says so.
+- `PRINT_END` doesn't wait for the fan: the nozzle is looked at every 5 s.
+- No fan when the head stays over the part (not homed, or the AD5X's bed
+  can't go low enough), or outside a print.
+- It ends early when the nozzle heater goes on, at the next homing or print
+  start, and when an IFS slot change starts.
+- A fan speed set meanwhile (`M106`, a slider in Fluidd) stays as it is, also
+  the same percentage: switch that off yourself.
+
+#### Use it on your printer
+
+Every Kiln printer has the macro (`klipper/common/kiln-macros.cfg`), but only
+the AD5X and the Neptune 4 Max call it. On the others `KILN_END_FAN` says that
+it does nothing. A printer's config needs two lines:
+
+1. In `PRINT_END`, or a macro it calls, after the park move and after the line
+   that switches the part fan off, only where the head did leave the part:
+
+   ```
+   _KILN_END_FAN START=1
+   ```
+
+   The heaters have to be off by then. If the part fan isn't `[fan]`, name it:
+   `_KILN_END_FAN START=1 FAN="fan_generic fanM106"`.
+2. At the print start:
+
+   ```
+   _KILN_END_FAN STOP=1
+   ```
+
+For the other settings:
+
+- `CANCEL=1` needs `_KILN_END_FAN START=1 CANCEL=1` after the park move of
+  `CANCEL_PRINT`, only when a print was running or paused.
+- `MATERIALS=` needs `_KILN_END_FAN MATERIAL="<type>"` at the print start,
+  unless the printer has an IFS or `[kiln_materials]`. Call it at every start,
+  with an empty value when the type isn't known.
+- `[save_variables]` has to be in the printer's config.
+
+With several tools it watches the nozzle that is active at `START=1`. An
+`M106` macro must not round `S`: the macro knows its own fan by a speed just
+below the round value (100% is 0.9999999). It is no use when the tool goes
+back to its dock and the part fan stays on the carriage.
+
+### A longer retract: `_KILN_END_RETRACT`
+
+In `local.cfg` (AD5X):
+
+```
+[gcode_macro _KILN_END_RETRACT]
+variable_length: 6
+```
+
+`_KILN_END_RETRACT` pulls the filament back `length` mm instead of 2, at most
+10. The next `PRINT_START` pushes what is over 2 mm back in at the purge box,
+at print temperature, before the wipe and the prime line; a start that purges
+in full there doesn't need it. It pushes that much whatever happened in
+between, also after a power-off; what is too much falls into the box. Set it
+only with a start that runs `PRINT_START`: a start sequence of your own has to
+push `length` - 2 mm more, or the first lines come out thin. A cancel keeps
+the 2 mm.
+
+Before you go back to Kiln OS v1.3.1 or older, take the sections
+`[gcode_macro _KILN_END_FAN]` and `[gcode_macro _KILN_END_RETRACT]` out of your
+config again: those versions have no such macros, and Klipper does not start
+with the sections alone. What `KILN_END_FAN` saved can stay.
 
 ## Not in the macro
 

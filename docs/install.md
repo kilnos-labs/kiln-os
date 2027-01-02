@@ -324,7 +324,7 @@ begins on the printer's own 5.10 in the kernel partition, which
 `S00ad5x-kernel` hands over to 6.6 and which stays as the fallback (the
 drivers above are built for it). With Kiln's own boot loader both kernel
 partitions hold Kiln's 6.6 and the recovery OS runs on it too
-([own-boot-loader.md](own-boot-loader.md)). With Flashforge's boot loader:
+([own-boot-loader.md](https://github.com/kilnos-labs/kiln-x2600/blob/main/docs/own-boot-loader.md)). With Flashforge's boot loader:
 
 - the installer copies the running slot's kernel into the other slot's kernel
   partition (and saves it in `/data/ad5x/stock/kernel.img`);

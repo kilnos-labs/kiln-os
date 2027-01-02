@@ -40,6 +40,10 @@ The mainline 7.3 kernel (`ad5x-kernel-mainline`) downloads its source and
 Wi-Fi firmware from kernel.org itself (sha256-pinned).
 
 ```
+# The printers' own files, from their repositories (docs/devices.md)
+export KILN_PRINTER_REPOS=~/kiln-printers
+tools/printer_repos.py overlay --fetch
+
 git clone --depth 1 --branch 2026.02.3 https://github.com/buildroot/buildroot.git buildroot/src
 git clone --filter=blob:none \
   https://github.com/kilnos-labs/ingenic-sdk-6.6.git \

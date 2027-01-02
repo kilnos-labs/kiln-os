@@ -115,6 +115,7 @@ inside Moonraker's `result`; their replies keep that inner `result`
 | `print_state_unknown` | 409 | The agent couldn't tell whether a print is running (Klipper or Moonraker didn't say); try again | as `printing`, not `ad5x_setup/control` |
 | `starting_up` | 409 | Start-up hasn't finished (the boot flag still points elsewhere, or `S99ad5x-booted` hasn't marked this boot's start-up finished; on the Neptune 4 Max, `S98printer-health` hasn't confirmed this start); try again in a minute | `kernel_retry`, `boot_recovery`, Kiln OS update, reboot and shutdown (only in the first 10 minutes after boot) |
 | `recovery_updating` | 409 | The recovery OS is being written into slot A (the Neptune 4 Max: onto its recovery partition); try again in a few minutes | `boot_recovery`, Kiln OS update, reboot and shutdown (the AD5X) |
+| `board_flashing` | 409 | A board of the printer is getting its firmware (the FLSun printers, up to 17 minutes); try again when it is done | reboot and shutdown, service actions (not the AD5X) |
 | `no_recovery` | 409 | Slot A doesn't hold the recovery OS, or not its whole kernel; the Neptune 4 Max's recovery partition holds no whole recovery | `boot_recovery`, Kiln OS update (the AD5X) |
 | `wrong_device` | 409 | The update package is for another printer (`This update is for creator5, this printer is ad5x: not installed`; a package that names none is the AD5X's, [devices.md](devices.md)); API 1.20 | Kiln OS update |
 | `update_pending` | 409 | Another printer's Kiln OS update (the root agent's device mode, [devices.md](devices.md) "Root agent"): an update is already written and waits for a reboot | Kiln OS update, `boot_recovery` (the Neptune 4 Max) |
@@ -270,7 +271,7 @@ curl http://PRINTER/machine/kiln_os/info
 | `features` | list of strings | See [Feature names](#feature-names) |
 | `update_channel` | string | `stable` (default) or `test`: which Kiln OS releases the update manager offers (see [POST /machine/kiln_os/channel](#post-machinekiln_oschannel)) |
 | `device` | object | The printer this image is for ([devices.md](devices.md)): `id` (`ad5x`, `creator5`), `codename` (os-release's `VERSION_CODENAME`), `name`, `status` (`official`, `community`, `experimental`) and `features`: each feature name ([devices.md](devices.md), "Feature names": dotted, such as `filament.ifs`, `probe.bed`, `os.boot_recovery`) `true` or `false`, the ones found at start (the Creator 5 Pro's `chamber.heater`, `chamber.door`, `fan.exhaust`, `fan.circulation`) as found. From `/etc/kiln/device.json`; on an image without it `id` and `codename` come from os-release and `name`, `status` and `features` are null. API 1.20. API 1.22: `compatible` (the printer's `vendor,model` names, the ones a plugin's `devices` list matches, docs/plugin-api.md "Which printers") and `pending` (the features found at start that the start's check hasn't answered yet: `false` in `features` until it does); both null without `/etc/kiln/device.json`. Also `feature_params`: each feature's parameters as `device.json` gives them (`{"filament.lanes": {"count": 4}}`; `{}` when it gives none), the values a plugin's `hardware` `params` are checked against; null without `/etc/kiln/device.json` |
-| `model` | object | Creator 5 image only, when `kiln-model` ran at this start: `printer`, `model` (`Creator5` or `Creator5Pro`), `source` (how it was found: override, stock, stock config, cache, default) and `extras` (`enclosure`, `chamber_heater`, `chamber_fans`, each `{present, source}`), as in `/run/kiln/model.json` ([creator5/model-detection.md](creator5/model-detection.md)). Never on the AD5X. |
+| `model` | object | Creator 5 image only, when `kiln-model` ran at this start: `printer`, `model` (`Creator5` or `Creator5Pro`), `source` (how it was found: override, stock, stock config, cache, default) and `extras` (`enclosure`, `chamber_heater`, `chamber_fans`, each `{present, source}`), as in `/run/kiln/model.json` ([creator5/model-detection.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/model-detection.md)). Never on the AD5X. |
 
 Since v0.1.0-rc1.
 
@@ -413,7 +414,7 @@ recovery" uses it.
 On the Elegoo Neptune 4 Max (the root agent's device mode,
 [devices.md](devices.md) "Root agent") it starts the recovery on p2
 **once**: the boot after it is Kiln OS again, whatever happens in the
-recovery ([neptune4max/updates.md](neptune4max/updates.md), "Into the
+recovery ([neptune4max/updates.md](https://github.com/kilnos-labs/meta-neptune4max/blob/main/docs/neptune4max/updates.md), "Into the
 recovery and back"). Its refusals: `starting_up` (this start isn't
 confirmed yet), `update_pending` (an update waits for its reboot),
 `recovery_updating` (`The recovery OS is being written, try again in a few
@@ -847,7 +848,7 @@ each step: `docs/setup-wizard.md`.
 | `extruder`, `bed` | number | `zoffset`: temperatures, overriding `material` |
 | `estimate` | 0/1 | `zoffset`: start from the load-cell estimate (needs `zoffset_estimate: True` in `[ad5x_setup]`) |
 | `force` | 0/1 | `soak`: start on a warm bed instead of waiting for it to cool |
-| `tools` | string | The tool offsets step of a printer with several tools: only these, as `1,3`. Since v1.3.1 |
+| `tools` | string | The tool offsets step of a printer with several tools: only these, as `1,3`. Since v1.3.2 |
 | `material_1`-`material_4` | string | `filament`: that slot's material (`PLA`, `PETG`, ...; "" or `?` clears it), as `IFS_SET_MATERIAL`. Since v1.0.0 |
 | `head` | string | `filament`: the slot in the toolhead, `1`-`4` (with a strand left in the tube: that slot is pulled back); `0` empty (also: a strand pulled out by hand); `keep` filament the IFS doesn't feed, used as it is; `auto` (default) the one Kiln knows (loaded by Kiln or named; a slot only adopted at startup doesn't count), else found with `IFS_FIND_HEAD_SLOT` (which unloads it). `zoffset`: `keep` prints with the filament in the toolhead as it is, no find. Since v1.0.0 |
 
@@ -1588,7 +1589,7 @@ are not API and may change in any release. Commands from plugins
 | `IFS_SET_MATERIAL` | `SLOT=` `[TYPE=] [COLOR=] [TEMP=]` (absent = keep, empty = clear); since v1.0.1 (plugin API 1.12) also the spool's `[SPOOL_ID=] [VENDOR=] [NAME=] [FILAMENT_ID=] [BED_TEMP=]` (`printer.ifs_materials`, `lane_data`): a `TYPE=` other than the slot's type clears the spool's details except those given in the same command (the same `TYPE=`, `COLOR=` and `TEMP=` keep them); `SPOOL_ID` a whole number from 1 (no leading zeros), `BED_TEMP` 0-130, texts up to 64 characters without `"` `'` `\` `;` `%`, in double quotes when they hold spaces or `#` (`NAME="Silk Red"`; unquoted, a space gives "Malformed command" and `#` cuts the line). Releases before plugin API 1.12 ignore these next to `TYPE=`/`COLOR=`/`TEMP=`: check `printer.ad5x_plugins.api_version` | Slot material | v0.0.1 |
 | `IFS_SET_COLOR` | `CHANNEL=` `COLOR=` | Slot colour | v0.0.1 |
 | `IFS_SET_CHANNEL` | `CHANNEL=` (0 none) | Tell Kiln which slot is loaded; while `tube_blocked` only `CHANNEL=0` (the strand pulled out by hand), which lifts it | v0.0.1 |
-| `IFS_MAP_TOOL` | `TOOL=` `SLOT=` or `RESET=1` | Tool map for this print | v0.0.1 |
+| `IFS_MAP_TOOL` | `TOOL=` `SLOT=` or `RESET=1` | Tool map for this print; before a print, a pick for the next one that the color match (`IFS_MAP_MODE MODE=loaded`) keeps. `AUTO=1`: a match of your own, not a pick. `RESTORE=1`: put back after a print, not a pick; ignored while one runs | v0.0.1 |
 | `IFS_MAP_MODE` | `[MODE=fixed\|loaded]` `[ZMOD=1]` | Tool map mode | v0.0.23 |
 | `IFS_FILE_FIRST_TOOL` | | The printing file's first `T<n>` (first 3000 G-code lines) into `file_first_tool`; zmod-compat's `START_PRINT` without `TOOL=` uses it | v1.3.1 |
 | `IFS_AUTO_REFILL` | `[ENABLE=0\|1] [MATCH=exact\|similar\|any]` | Auto-refill | v0.0.5 |
@@ -1596,6 +1597,7 @@ are not API and may change in any release. Commands from plugins
 | `IFS_LED` | `[ENABLE=0\|1] [SLEEP=0\|1]` | The IFS's status light on Klipper firmware: `ENABLE` (kept), `SLEEP` (the screen sleeps: off while idle and no print runs; not kept); shows both without parameters (`docs/ad5x/mcu-flashing.md`, "Status light") | v1.0.2 |
 | `IFS_RESET_DRIVER` | | Recover after a fault | v0.0.1 |
 | `IFS_TUNE`, `IFS_TUNE_SPEED`, `IFS_TUNE_LOAD`, `IFS_TUNE_UNLOAD`, `IFS_TUNE_RESET` | `[CHANNEL=]` ... | Swap tuning | v0.0.1 |
+| `IFS_SPEED` | `[TUBE=]` `[NOZZLE=]` `[UNLOAD=]` `[RESET=1]` | Load and unload speeds the user sets, mm/min: through the tube (600-3000), into the nozzle (150-600), out of the toolhead (300-1200). They win over the tuning; 0 forgets one, no parameter shows them | unreleased |
 | `IFS_PURGE_TEST`, `IFS_PURGE_RESULT`, `IFS_SET_FLUSH` | | Purge tuning | v0.0.1 |
 
 Service commands, not API (raw moves and board access, may change):

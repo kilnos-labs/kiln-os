@@ -11,11 +11,106 @@ the issue: it is closed by hand after the release.
 
 ## Unreleased
 
-- **Unload takes every slot behind a splitter board** (AD5X). `UNLOAD_FILAMENT SLOT=` refused slots above 4, also when the IFS has more.
+## v1.3.2-rc.1 (2027-01-02)
+
+- **Part fan after the print, against the long string between part and nozzle** (AD5X, Neptune 4 Max; suggested by goldfinv on Discord, thanks!). Off until you switch it on: `KILN_END_FAN ENABLE=1`. Once the head has parked, the part fan runs until the nozzle is down to 100 °C, at most 10 minutes. Speed, temperature, times and whether it also runs after a cancel can be set with the same command or its fields in Fluidd and Mainsail (group During print), and stay after an update. After ABS, ASA and other materials a draught can warp, it stays off when Kiln knows the material. A slicer can name it with `MATERIAL=` on the `PRINT_START` line, or with zmod-compat on the `START_PRINT` line. A fan speed you set yourself is left alone. Not tried on a printer yet. Before you go back to v1.3.1 or older, take `[gcode_macro _KILN_END_FAN]` out of your own config if you added it there, or Klipper does not start; what `KILN_END_FAN` saved is no problem.
+
+- **Smoother camera picture** (all printers with a USB camera). A camera that gives a few more pictures a second than the 15 Kiln OS asks for lost every second one: an AD5X camera gave 17, and only about 8 were shown. Now about 15 are shown, and `FPS` in `camera.conf` gives about the rate you set. Tested on a computer with a simulated camera, not on a printer yet.
+
+- **The filament page opens again without "Loading..."** (AD5X in standard memory, and other printers with 200 to 448 MB of memory; reported by goldfinv on Discord, thanks!). The screen threw the page away every time you closed it and built it again. Now it keeps the page while enough memory is free. The first opening after a start still shows "Loading...". Not tried on a printer yet.
+
+- **The spool editor no longer mixes temperatures of two materials** (all printers; reported by goldfinv on Discord, thanks!). Changing to a type the screen doesn't know, such as PETG-HF, kept the temperatures of the type before it. It now takes those of its plastic (PETG), or none if the plastic is unknown. Not tried on a printer yet.
+
+- **A print continued after a power cut no longer goes down into the part when the file is written in an unusual way** (AD5X). Files whose lines have no spaces (`G1X10Y5E1`), have small letters or print through someone's own macros could be continued at the old place with a newer height, one or more layers too low. Lines without spaces are now read like all others. For the rest, `RESUME_INTERRUPTED` refuses with a message while the saved place belongs to an older layer; with short layers (up to about 15 seconds) that is most of the time. Files from the usual slicers are not affected.
+
+- **A power cut right after the print start no longer lets the print go on in the air** (AD5X). When a slot was loaded, or a macro or a pause lifted the nozzle, in the first second after the start sequence and the power failed then, the print could go on up to 5 mm too high. Kiln OS now looks for such a lift from the moment the print's place is first saved, and `RESUME_INTERRUPTED` refuses with a message. What remains is the time the storage takes to save that: about 0.3 s when a save takes half a second, nothing when it is quick.
+
+- **Moonraker restarts faster and safer** (all printers; PR #179 by DIEHARDave, thanks!). Kiln OS sent it a stop signal it doesn't know, waited 10 seconds and then ended it by force, at every restart and switch-off. It now stops properly, usually within a few seconds, and plugins get to tidy up after themselves. If the old one ever gets stuck, a restart no longer starts a second one beside it: on one AD5X that used up the memory and ended Klipper. Moonraker then stays off until the next start of the printer. Tried with 20 restarts on an AD5X and three on a V400.
+
+- **Reboot, Shutdown and the service buttons work on the other printers too** (Creator 5, Neptune 4 Max, Adventurer 5M, Snapmaker U1, FLSUN; PR #175 by jolting, thanks!). They did nothing there, and the screen then said that Kiln OS didn't answer. On the FLSUN printers they are refused while a board gets its firmware. Tried on a Creator 5 Pro.
+
+- **The nozzle guard watches again after a homing that failed** (AD5X). When X or Y didn't find its switch once ("No trigger on stepper_x"), the guard stayed off until Klipper was restarted: every later print said "armed, not watching: homing", and a nozzle hit didn't pause it. Nozzle guard plugin 1.2.1.
 
 - **`ad5x-kernel` names the right fallback with Kiln's own boot loader** (AD5X): after Kiln's kernel failed to start it said the printer stays on the stock kernel. With Kiln's boot loader it starts the recovery system instead.
 
-- **The rescue kit's repair guide is where its README says** (AD5X): `docs/ad5x/emmc-repair.md`. It was one folder up.
+### Flashforge's X2600 printers
+
+- **The Creator 5 gets the recovery system after an install from the USB stick, too.** At the first complete start it takes the place of Flashforge's system, which is saved first. Until now this step ran on the AD5X only.
+- **A power cut while the recovery system goes in** no longer leaves the list of an older saved copy behind.
+
+### Flashforge Adventurer 5X (AD5X)
+
+- **A slot keeps a special type such as PETG-HF** (AD5X; reported by goldfinv on Discord, thanks!). Changing such a slot on the touch screen, or picking a spool with such a type, turned it into PLA, and ASA into ABS. The type now stays as it is. A new spool or type also brings its own temperature, and a cleared slot keeps none; before, the old spool's could stay. Not tried on a printer yet.
+- **The slot you pick before a print is used** (AD5X). When the printer matches the file's colors to the loaded slots (`IFS_MAP_MODE MODE=loaded`, or a file made for zMod), it replaced a slot you had picked on the screen's print page or with `IFS_MAP_TOOL` in the console. Now your pick stays for that print, and only the tools you didn't pick are matched. The console says it at the print's start. A slot picked in OrcaSlicer's own print window still doesn't reach the printer: see `docs/orcaslicer.md` in kiln-os. Not tried on a printer yet.
+
+- **The cutter calibration finds the cut by itself** (AD5X; issue #120, thanks to StevenM1080 for the measurements!). `KILN_CUT_CALIBRATE` expected the head to touch the cutter lever much later than it does, so it gave up on a healthy lever. Rebuilt around a real printer's readings, it starts well before the lever, takes small steps and stops as soon as the lever or its sensor reaches the end. It never pushes deeper than the standard cut, nor deeper than the one in `unit.cfg`. In plain words it says what it found, and saves nothing when the readings don't make sense. New: `KILN_CUT_CALIBRATE MEASURE=1` only measures and prints the readings. A cut position you saved or set before stays, and nothing changes until you run it. Measured on two printers: the one from the report and one whose cut works, where the new scan ran from start to end. No cut has been made at a position it found yet, so only use it if the head jerks or the lever sticks at the cut. After a calibration, try one filament change outside a print and check that the filament is cut through. `RESET=1` goes back. v1.3.1 and older ignore a saved cut more than 0.5 mm shallower than `unit.cfg`'s.
+
+- **Set the filament load and unload speeds** (AD5X; asked for by goldfinv on Discord, thanks!). Type `IFS_SPEED TUBE=1800` in the console for the way through the tube, `NOZZLE=` for the push into the nozzle and `UNLOAD=` for the way out of the toolhead, in mm/min. They count from the next load on, stay after an update and win over the tuning; `IFS_SPEED` alone shows them, `RESET=1` goes back. Every load and unload now says its speeds in the console, and whether they are standard, tuned or set by you. Without a setting or tuning nothing changes. Not tried on a printer yet.
+
+- **A new spool feeds in at the tuned speed** (AD5X; reported by goldfinv on Discord, thanks!). After the IFS tuning, only slots whose distance was measured loaded at the tuned speed. Feeding in a new spool, and a slot that was empty during the tuning, stayed at the standard speed. If a new spool, an eject or the way back after an unload stalls at the tuned speed, it goes on at the standard one. A new spool put in while another slot is in the toolhead feeds in at the standard speed. With Klipper firmware on the IFS, which can't notice a stall, only a speed you set with `IFS_SPEED` counts for these. Not tried on a printer yet.
+
+- **`IFS_FEED LENGTH=` feeds no more than it says** (AD5X). On a tuned slot with a measured distance the fast part came on top of the length: `IFS_FEED CHANNEL=1 LENGTH=200` could feed up to twice that. Loads and filament changes are as before.
+
+- **A longer retract at the end of a print** (AD5X; suggested by goldfinv on Discord, thanks!). `variable_length` under `[gcode_macro _KILN_END_RETRACT]` in `local.cfg`: 2 mm as before, up to 10. The next print's start pushes the rest back in at the purge box, so it doesn't start with an empty nozzle. Take the section out again before you go back to v1.3.1 or older, or Klipper doesn't start. Not tried on a printer yet.
+
+- **The console says who purges, and how much** (AD5X; suggested by goldfinv on Discord, thanks!). A print with color changes says at its start whether the printer or the slicer purges, and every purge at the box says its length and rounds, for example "IFS: purge 360 mm for slot 1 to 3, 2 rounds".
+
+- **Unload works for every slot behind a splitter board** (AD5X; PR #171 by jolting, thanks!). `UNLOAD_FILAMENT SLOT=` only took slots 1 to 4, now it takes as many as the IFS has.
+
+- **The rescue kit's repair guide is where its README says** (AD5X; PR #171 by jolting, thanks!): `docs/ad5x/emmc-repair.md`. It was one folder up.
+
+### Flashforge Creator 5
+
+- **Measure the nozzle heights again if you set them with "Bed sensor" in the setup.** That way saved every nozzle 0.085 mm too low. It's fixed, but the heights already saved stay as they are. The Calibration page's Nozzle heights was right.
+- **Abort works within seconds** in the bowl measurement and in Motor ripple. Both ran on to their end before, and the bowl's values were still saved.
+- **A print that uses a tool without a measured height is refused**, whichever tool it is. Only the first tool was checked.
+- **Prints that were lost or hit a part, fixed:** the head travels above finished parts when printing by object, excluding an object no longer ends a print with several tools, and RESUME after a clog or an empty spool watches the filament again. A tool change by hand that is refused during a pause no longer mixes up which object is skipped.
+- **Clearing the Z offset in Mainsail during a print no longer drives the nozzle into the part.** It takes away the Z adjust only.
+- **A Z adjust made during a print stays with its tool until the print ends.** It was lost at the next tool change.
+- **Filament commands** heat to the material's temperature, not to what the tool was last heated to.
+- **The paper test can raise a nozzle height**, not only lower it.
+- **An install from the USB stick also installs the recovery system.** It saves Flashforge's system first. Without it a new owner had no way to update.
+- **Reboot, Shutdown and the service buttons work** on the touch screen and in Fluidd.
+
+### Snapmaker U1
+
+- **The built-in camera over WebRTC.** It streams through the SoC's video encoder, at 1920x1080 and 25 fps by default. `ENCODER=cpu` in `camera.conf` goes back to ustreamer.
+
+## v1.3.1 (2026-12-31)
+
+- **Creator 5: the first download files** (experimental; by jolting, thanks!). A release now has an install bundle for a printer on Flashforge's firmware (`kiln-os-VERSION-flashforge-creator5-install.zip`) and an update file (`...-creator5-update.swu`). At its first start Kiln OS writes its own firmware to the printer's four boards, which it needs to print, and asks you to switch the printer off and on once. Then run Calibration, Tool docks on the screen once; after that it can print. **This install bundle has not been tried on a printer yet.** It is not for a printer you rely on: only one Creator 5 Pro has run Kiln OS so far, and there is no known way to repair a Creator 5 that no longer starts. `docs/creator5/first-install.md` has the steps and says which of them were tested. Nothing changes on the other printers.
+
+- **A camera picture that stops comes back by itself** (all printers; PR #153 by DIEHARDave, thanks!). When the camera's program ended, for example because the printer had no network address yet at its start, the tile stayed dead until a restart. Kiln OS now starts it again and logs why it ended. Not tried with a real camera on the AD5X, Neptune and Creator 5 yet.
+
+- **Snapmaker U1: joins as an experimental printer** (by DIEHARDave, PRs #147, #148, #149 and #153, thanks!). Kiln OS runs beside Snapmaker's firmware, with a way back to it. The first install needs a computer and Snapmaker's own firmware file 2.2.0.262: `docs/snapmakeru1/install.md` has the steps and says which of them were tested. Dave's U1 is the only one that has run it so far. Nothing changes on the other printers.
+
+- **FLSUN T1 Pro: Kiln OS from a microSD card** (experimental; by DIEHARDave, thanks!). A release now has a card image (`kiln-os-VERSION-flsun-flsunt1-install.img.xz`) and an update file (`...-flsunt1-update.ext4.xz`). Kiln OS starts from the card, and FLSun's system stays on the printer: take the card out and it starts again. Only DIEHARDave's own T1 Pro has run it so far, so don't use it on a printer you rely on. It is not for the regular T1, whose mainboard Kiln OS never flashes. Some boards have an AIC8800 Wi-Fi chip; its firmware has no clear licence, so you add it yourself (`docs/flsun/wifi.md`) or use Ethernet. Start with `docs/flsun/install.md`. Nothing changes on the other printers.
+
+- **FLSUN V400: Kiln OS from a microSD card** (experimental; by DIEHARDave, thanks!). A release now has a card image (`kiln-os-VERSION-flsun-flsunv400-install.img.xz`) and an update file (`...-flsunv400-update.ext4.xz`) for the V400 with its stock Speeder Pad and mainboard. FLSun's system stays on the pad: take the card out and it starts again. Write the card on Linux or a Mac: Windows damages it. Only DIEHARDave's own V400 has run it so far, so don't use it on a printer you rely on. Start with `docs/flsun/install.md`. Nothing changes on the other printers.
+
+- **Creator 5: the four boards get Kiln's firmware by themselves** (experimental; by jolting, PR #156, thanks!). Kiln OS checks them at every start, writes the ones that differ, and asks to switch the printer off and on when that is needed. A board whose write was cut off is not started until it has been written again. An empty file `/data/ad5x/mcu.disable` turns this off.
+
+- **Return to Flashforge firmware on the Creator 5** (experimental; PR #157 by jolting, thanks!). Settings > System puts Flashforge's system back, and it then puts its own firmware back on the printer's boards. The AD5X's tool is now shared by both printers and works as before.
+- **Install stick for the Creator 5** (experimental; PR #158 by jolting, thanks!). `tools/make_install_stick.sh --printer creator5` makes a USB stick that installs Kiln OS without SSH. The installer also puts Kiln OS back on a printer that went back to Flashforge's firmware.
+- **The Creator 5's four tools switch themselves on** (experimental; PR #160 by jolting, thanks!). Until now every print stopped with "the tool change is off" until you edited a file. Now the guided run (Calibration, Tool docks) checks where the four toolheads sit and tries each one, and then the tools are on. Before that, a print stops at its start and says where to go. Done once on a Creator 5 Pro, with a four-color print after it; not tried on a plain Creator 5.
+- **Creator 5: a dirty nozzle no longer ends the calibration on the bowl** (experimental; PR #162 by jolting, thanks!). The screen says which nozzle couldn't be measured. You clean that one and go on; the tools already measured stay measured. Done on one Creator 5; a fix made after that (it clears the bed mesh first) was only tested on a computer.
+- **Creator 5: the screen shows where a nozzle has plastic on it** when the bowl can't measure it (experimental; PR #163 by jolting, thanks!). Seen on one Creator 5. With a lot of plastic the picture is only a rough guide.
+- **Creator 5: the motor ripple calibration no longer gets stuck on one spot** (experimental; PR #161 by jolting, thanks!), and it says so when a spot stays rough. Done on one Creator 5, with about 90 % less ripple in X and Y; two small changes made after that were only tested on a computer.
+- **Return to Flashforge firmware works the same the second time** (AD5X, Creator 5; PR #159 by jolting, thanks!). After a new install of Kiln OS, a second return kept some of Kiln's notes about the printer's boards. Its Check also no longer says "failed" when everything is ready. Not tried on a printer yet.
+- **The nozzle no longer drips on the bed when you pick another slot** (AD5X; reported by goldfinv on Discord, thanks!). Outside a print, a slot change heated the nozzle where the head stood, often over the bed. The head now goes to the purge box first, heats there, and wipes the nozzle before it goes to the cutter. Color changes during a print are the same as before.
+- **"Switch the printer off and on" stays on the display** (AD5X, Creator 5). When a board update needs it, the touch screen's normal pages no longer cover the message.
+
+- **Plugin list: Kiln Sequences 0.3.8 and Kiln Edge 0.5.2** (AD5X, Kiln Edge also on the Neptune 4 Max; reported and suggested by goldfinv on Discord, thanks!). Sequences: a print no longer stops with "IFS: home the printer first (G28)" when its first color is already loaded. Edge: a new temperature tower with a lip and a small bridge in every band, pressure advance lines that come off in one piece, and the page shows when a spool has run out. The Z offset test has finer steps, and more filaments have their own temperatures. Every saved filament has its own OrcaSlicer profile button, and the profile always has a nozzle temperature.
+
+- **Adventurer 5M: joins as an experimental printer** (by DIEHARDave, PR #152, thanks!). Kiln OS is installed on the data partition, beside Flashforge's system, from a USB stick or over SSH, with or without zMod, and there is a way back. `docs/ad5m/README.md` has the steps and says which of them were tested. Only DIEHARDave's own Adventurer 5M has run it so far, and nobody has tried a 5M Pro, so don't use it on a printer you rely on. Nothing changes on the other printers.
+
+- **Adventurer 5M: Kiln OS starts again after an update** (PR #167 by DIEHARDave, thanks!; issue #166). The program that picks the system to start looked for the new system's first program in Flashforge's system, took the update as missing and started the old version again. Checked on an Adventurer 5M: the update started and stayed; no print after it yet.
+
+- **Adventurer 5M: the camera and the buzzer work** (PRs #169 and #170 by DIEHARDave, thanks!). The USB camera showed only "NO LIVE VIDEO" on the printer's own 5.4 kernel, and the buzzer (`M300`, sounds for a print) was switched off in the printer's description. The camera program now also works on kernels before 5.6; nothing changes for it on the other printers.
+
+- **FLSUN V400: the buzzer works** (by DIEHARDave, thanks!). `M300`, `BEEP` and the sounds for a print stayed silent on the new kernel.
+
+- **Corrections in the documentation** (PRs #165 and #168 by jolting, thanks!). The Creator 5 pages say what works today, and about 150 small errors in the AD5X and general pages are fixed, among them the first command of the install over SSH (`scp -O`), the free space it needs, and where **Boot into recovery** and **Plugins** are found.
 
 ## v1.3.1-rc9 (2026-12-30)
 

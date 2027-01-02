@@ -1,9 +1,10 @@
 # Devices: one tree, more than one printer
 
 Kiln OS builds an image per printer model (a *device*) from one source
-tree, the way LineageOS keeps a device tree per phone. Today there are two:
-the Flashforge AD5X (`ad5x`, official) and the Flashforge Creator 5 / 5 Pro
-(`creator5`, experimental, in bring-up: `docs/creator5/`).
+tree, the way LineageOS keeps a device tree per phone. The Flashforge AD5X
+(`ad5x`) is the official one; the others, each with a folder in
+`buildroot/board/` and `docs/`, are experimental (the table in
+`README.md`).
 
 | Word | Meaning |
 |---|---|
@@ -11,12 +12,15 @@ the Flashforge AD5X (`ad5x`, official) and the Flashforge Creator 5 / 5 Pro
 | feature | A named ability, dotted, the area first (`filament.ifs`, `probe.load_cell`, `motion.drivers`). Plugins and screens ask for features, never for device names. Names are matched exactly, as plain strings |
 | role | A feature that says what a part does (`filament.lanes`, `probe.bed`) |
 | implementation | A feature that says which hardware does it (`filament.ifs`, `probe.load_cell`). Having one implies its role |
-| platform | A CPU family (SoC family) shared by devices: one folder per platform, `buildroot/platform/<platform>/`. Today there are two, the Ingenic X2600 (`x2600`) and the Rockchip RK3328 (`rk3328`); each device names its own in `device.toml` (below, "Platforms") |
+| platform | A CPU family (SoC family) shared by devices: one folder per platform, `buildroot/platform/<platform>/`. For example the Ingenic X2600 (`x2600`), the Rockchip RK3328 (`rk3328`) and RV1109 (`rv1126`), the Allwinner A133 (`a133`); each device names its own in `device.toml` (below, "Platforms") |
 
 ## Where things go
 
 A file goes in the most shared place where it is still true. A file that
-names a pin, a serial port, a board or an MCU is device material.
+names a pin, a serial port, a board or an MCU is device material. Device
+files (`<device>/`, `<platform>/`, the kernels, `u-boot/`) are in the
+printers' own repositories and are laid over this tree at these paths
+("Printer repositories", below), `docs/<device>/` in its folder `docs/`.
 
 ```
 buildroot/
@@ -47,8 +51,9 @@ klipper/
   mcu-*/                   the boards' firmware
 docs/
   <topic>.md               printer-neutral docs
-  <device>/                device docs: hardware, pinout, bring-up, and
-                           device.md (generated from device.toml)
+  <device>/                in the printer's repository: hardware, pinout,
+                           bring-up, and device.md (generated from
+                           device.toml). Here: short pages that link there
 ```
 
 Patch numbers are unique across a series' folders and record when a patch
@@ -62,6 +67,66 @@ Inside the AD5X's image, existing `ad5x_*` names stay (Klipper modules,
 `/usr/share/ad5x`, `/data/ad5x`, the `ad5x-*` scripts): renaming them would
 change every installed printer for nothing. New code that every device
 shares uses `kiln_` names.
+
+### Printer repositories
+
+A printer's own files are in the printer's own repository
+(`kilnos-labs/meta-ad5x`, `meta-creator5` ...; `kiln-x2600` for what
+Flashforge's X2600 printers share), in its folder `kiln-os/`, at the paths
+they have here: `kiln-os/klipper/creator5/print.cfg` is
+`klipper/creator5/print.cfg`. `tools/printer-repos.toml` names the
+repositories, the one commit used of each and the paths each may have. A
+checkout of this tree alone builds no printer: run `overlay` first.
+
+```
+export KILN_PRINTER_REPOS=~/kiln-printers    # where the clones are (or go)
+tools/printer_repos.py overlay --fetch       # clones what is missing there
+tools/printer_repos.py check                 # the files are as pinned
+tools/printer_repos.py clean                 # take them out again
+```
+
+After `overlay` the tree is complete and everything works as if the files
+were committed here. It refuses a path this tree has too, a path two
+repositories have and a path outside the repository's own. Run it again
+after a checkout of another commit. Tools that read git's list of files
+(`git ls-files`, `git archive`) don't see them; `tools/printer_repos.py
+list` names them, and the lint check (`tools/lint_baseline.py`) reads them
+and stops without them. The builder does it by itself
+(`tools/builder/printers.sh`).
+
+The printer's pages are in its repository's own folder `docs/`, and people
+read them there. `docs/<printer>/` here has only a short page with a link
+at each address from before the move, because older releases, install kits
+and printers link to them. New pages need none. `overlay` puts the
+repositories' pages in `printer-docs/<repository>/` for the tools that need
+one; `tools/printer_repos.py page docs/creator5/install.md` prints a page's
+address at the pinned commit.
+
+Each repository has its own list of tests,
+`kiln-os/tools/tests.d/<repository>.list`, in the format of
+`tools/tests.list`. `tools/test_printer.sh` and `tools/check_printers.py`
+read them all.
+
+### Boot dates
+
+The AD5X's and Creator 5's boot loader and the Snapmaker U1's boot image
+carry a date, and printers offer or write a new one when it differs from
+theirs. The FLSUN V400's kernel names its date too. The date is in a file
+`boot-date` next to their sources (`u-boot/boot-date`,
+`buildroot/board/snapmakeru1/boot-date`,
+`buildroot/board/flsunv400/linux/boot-date`) with a
+checksum over the files it stands for, so neither another commit nor a move
+to another repository changes it:
+
+```
+tools/boot_dates.py check                      # every date fits its files
+tools/boot_dates.py new u-boot/boot-date       # after a change: today's date
+```
+
+`new --keep-date` is for a change that leaves the built files as they were,
+compared byte for byte. `--tree DIR/kiln-x2600/kiln-os` does it in a
+printer's own repository. `tools/test_bootloader_epoch.py` fails while a
+file changed without its date.
 
 ### Kiln names
 
@@ -326,23 +391,33 @@ matches, and an Eddy not flashed yet (or an Eddy over CAN) doesn't. It is
 found at start only (no udev rule), so an Eddy plugged in later counts
 after the next start.
 
+The FLSUN T1's probe (`board/flsunt1/probe-features`, run by
+`S60t1-features` and the same udev rule) answers `camera` with the
+Neptune's test, and `motion.accelerometer`: the T1 Pro's ADXL345 works
+only with Kiln's mainboard firmware, so it is true when kiln-flsun-mcu
+linked `/run/kiln/t1-mcu.cfg` to `t1-mcu-kiln.cfg` at this start (flashing
+takes a power cycle, so nothing changes it in between).
+
 ## Platforms
 
 A platform is a CPU family: what every image for a printer with that chip
 has and nothing else. Each has a folder `buildroot/platform/<platform>/`
 (lower case letters and digits) with `platform.defconfig`: the CPU and its
 ABI, the toolchain's C library and kernel headers, and the family's own
-kernel and test packages. Today there are two: `x2600` (the Ingenic X2600
+kernel and test packages. Today there are: `x2600` (the Ingenic X2600
 of the AD5X and the Creator 5): MIPS32r5 with FP64 and NaN2008, glibc, 5.10
-headers, `ad5x-kernel66` and `ad5x-memtest`; and `rk3328` (the Rockchip
+headers, `ad5x-kernel66` and `ad5x-memtest`; `rk3328` (the Rockchip
 RK3328 of the Elegoo Neptune 4 Max, experimental, `docs/neptune4max/`):
 aarch64 Cortex-A53, glibc, 6.18 headers, the device's own mainline kernel
 in its fragment; `rk3562` (the Rockchip RK3562 of the Snapmaker U1,
 experimental, `docs/snapmakeru1/`): aarch64 Cortex-A53, glibc, 6.1
-headers; and `r528` (the Allwinner R528 of the Flashforge
+headers; `r528` (the Allwinner R528 of the Flashforge
 Adventurer 5M, experimental, `docs/ad5m/`): armv7 Cortex-A7 with
 NEON-VFPv4, hard float, glibc, 5.4 headers, because the printer runs its
-own 5.4 kernel. Another CPU family gets its own folder; nothing in
+own 5.4 kernel; and `rv1126` (the Rockchip RV1109/RV1126 of the FLSUN T1,
+experimental, `docs/flsunt1/`): armv7 Cortex-A7 with NEON-VFPv4, hard
+float, glibc, 6.1 headers, Rockchip's 6.1 kernel in the device's fragment.
+Another CPU family gets its own folder; nothing in
 another platform's folder or in the common base changes for it.
 
 A device's defconfig is three parts, put together as plain text by
@@ -475,7 +550,7 @@ package = "squashfs"     # optional: the format of its Kiln OS update file
   and the agent's gate (`lib/printer.sh` `kiln_root_agent`) runs the
   device mode where it finds it: one loop that answers only
   `plugin-request`, `restart-moonraker`, `install`, `boot-recovery`,
-  `return-stock`, `reboot`, `shutdown` and `service`, with the AD5X's own checks and helpers. None of the AD5X's slot, kernel,
+  `return-stock`, `t1-mcu-flash`, `reboot`, `shutdown` and `service`, with the AD5X's own checks and helpers. None of the AD5X's slot, kernel,
   recovery, IFS, screen, memory, web interface or kiln-host requests, and
   no Rust agent.
   Without the marker the agent does nothing on another printer, as before.
@@ -483,7 +558,7 @@ package = "squashfs"     # optional: the format of its Kiln OS update file
   runs in full, and its image gets no marker.
 - `[updates] package` (needs `root_agent`): the device's Kiln OS updates
   through Moonraker. `device.json` gets `updates.package` (only when set,
-  so the AD5X's and the Creator 5's `device.json` stay the same bytes).
+  so the AD5X's `device.json` stays the same bytes).
   Moonraker's `kiln_os` then looks for
   `kiln-os-<version>-<asset_prefix>-update.<package>`, then the old name
   `kiln-os-<version>-<id>-update.<package>`, in the same release as the
@@ -492,8 +567,9 @@ package = "squashfs"     # optional: the format of its Kiln OS update file
   FILE SHA256` (from the device's `post-build.sh`), which checks it and
   writes it where the printer starts it next (exit 0, then the agent
   reboots; 3 refused, its last line the reason; anything else failed).
-  Formats: `squashfs` (a system image for the slot that isn't running)
-  and `ext4.xz` (the same as an xz-compressed ext4 image, for a printer
+  Formats: `swu` (tools/make_swu.sh's update, which the device's recovery
+  OS installs after the restart: the Creator 5), `squashfs` (a system
+  image for the slot that isn't running) and `ext4.xz` (the same as an xz-compressed ext4 image, for a printer
   whose boot loader or kernel can't read squashfs; make it with
   `-O ^has_journal`, so mounting the slot read-only never replays a
   journal into it), and `tar` (the system's files, packed, with a list of their
@@ -520,7 +596,14 @@ package = "squashfs"     # optional: the format of its Kiln OS update file
   boot loader reads (exit 0, then the agent reboots; 3 refused, its last
   line the reason; anything else failed). An image without the file
   answers `not_available`. The Neptune 4 Max's starts its recovery once.
-
+- `t1-mcu-flash` (Klipper's `KILN_MCU_FLASH`, the mainboard firmware
+  prompt's Flash button on the FLSun printers, `[kiln_flsun_mcu]`): the
+  agent refuses while a print may run, then starts the device's
+  `/usr/lib/kiln/device/mcu-flash` detached (`flsun-system`), which runs
+  `kiln-flsun-mcu flash` as root with its PID in
+  `/run/kiln-t1-mcu-flash.pid` and its log in `/kiln/mcu-flash.out`, on
+  the touchscreen too where the image has `screen-log.py`. An image
+  without the file refuses it.
 - `return-stock` (Moonraker's `POST /machine/kiln_os/return_stock`,
   offered where the device's feature `os.return_stock` is true): the same
   with `/usr/lib/kiln/device/return-stock --no-reboot`. The Snapmaker U1's
@@ -528,8 +611,8 @@ package = "squashfs"     # optional: the format of its Kiln OS update file
 
 Today: the Neptune 4 Max (`docs/neptune4max/updates.md`), the
 Adventurer 5M (`docs/ad5m/README.md`), the Snapmaker U1
-(`docs/snapmakeru1/updates.md`) and the Creator 5 (plugins only: its
-image has no installer, so an install is refused). The paths keep
+(`docs/snapmakeru1/updates.md`) and the Creator 5 (its installer stages the
+file for the recovery OS, `docs/creator5/recovery-os.md`). The paths keep
 their `ad5x` names (`/data/ad5x/kiln-update`, `S68ad5x-update-agent`):
 renaming them would change every AD5X in the field.
 
@@ -559,7 +642,7 @@ Old and new together:
 
 | | Old package (no id) | New AD5X package | Another device's package |
 |---|---|---|---|
-| Old AD5X OS and recovery | installs | installs: an old recovery's SWUpdate finds the `ad5x` section by its board name (`ad5x 1.0` since the first recovery OS); an old recovery's zip conversion ignores `device.txt` | not stopped by the old scripts; none is published (the Creator 5 build makes no update files, `make_swu.sh` refuses its root) |
+| Old AD5X OS and recovery | installs | installs: an old recovery's SWUpdate finds the `ad5x` section by its board name (`ad5x 1.0` since the first recovery OS); an old recovery's zip conversion ignores `device.txt` | not stopped by the old scripts (`ad5x-update` and `ad5x-swu-apply`) by hand; an old recovery's SWUpdate finds no `ad5x` section in the Creator 5's `.swu` and refuses it. Its file has its own name, which no AD5X looks for, and there is no Creator 5 `.zip` |
 | New AD5X OS and recovery | installs (no id = AD5X) | installs | refused by `ad5x-update`, `ad5x-swu-apply` and SWUpdate |
 
 File names: `kiln-os-<version>-<asset_prefix>-update.swu|zip` for the
@@ -579,14 +662,17 @@ the file itself too (the Neptune's reads the image's `device.json`).
 |---|---|---|
 | official | passes the checklist; the owner releases it | stable and test channel |
 | community | passes the checklist; its maintainer builds its test-channel updates | test channel |
-| experimental | in bring-up: no install files are published unless the owner decides otherwise (below), not for a printer you rely on | none, unless the owner decides otherwise for a printer: the Neptune 4 Max's update file is in each release, installed only where its owner turned updates on ([neptune4max/updates.md](neptune4max/updates.md)). For a printer built elsewhere the decision is a switch of each release (`--experimental ID`, below) |
+| experimental | in bring-up: no install files are published unless the owner decides otherwise (below), not for a printer you rely on | none, unless the owner decides otherwise for a printer: the Neptune 4 Max's update file is in each release, installed only where its owner turned updates on ([neptune4max/updates.md](https://github.com/kilnos-labs/meta-neptune4max/blob/main/docs/neptune4max/updates.md)); the Creator 5's update and install files from v1.3.1 on ([creator5/first-install.md](https://github.com/kilnos-labs/meta-creator5/blob/main/docs/creator5/first-install.md)). For a printer built elsewhere the decision is a switch of each release (`--experimental ID`, below) |
 
 The owner decided on 2026-12-14 to prepare the Neptune 4 Max's install
-files (its eMMC image and install kit, [neptune4max/install.md](neptune4max/install.md)).
+files (its eMMC image and install kit, [neptune4max/install.md](https://github.com/kilnos-labs/meta-neptune4max/blob/main/docs/neptune4max/install.md)).
 They are still off by default: a release has them only when
 `buildroot/board/neptune4max/release.conf` says `INSTALL_FILES=yes` in the
 tree that is released ([releasing.md](releasing.md), "Neptune 4 Max install
 files"). The device stays experimental either way.
+
+The owner decided in December 2026 that the Creator 5's update and
+install files are in releases from v1.3.1 on. It stays experimental.
 
 The checklist: kiln-port-kit's `kiln-checks` stages all pass, plus install
 from stock, update A/B and recovery, return to stock, Wi-Fi, camera, a full

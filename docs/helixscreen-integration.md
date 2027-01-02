@@ -131,7 +131,7 @@ of the real configs. Not run against HelixScreen itself.
 | `IFS_UNLOAD [SLOT=n] [TEMP=]` | Cut, unload, pull back 70 mm, `F39`; `SLOT` defaults to `ifs_loaded`; refused if it names a lane other than the loaded one, while `printer.ifs.tube_blocked` (a strand left in the tube), and by hand while a print runs (pause first) |
 | `IFS_EJECT SLOT=n` | Idle lane: `F24`, `F11 L1000 S1200` (until the IFS is ready), `F39`, no heat, no toolhead moves. Loaded lane: `IFS_UNLOAD` first (refused by hand while a print runs). Refused when the toolhead holds filament of an unknown lane |
 | `T0`-`T3` | `IFS_SWAP CHANNEL={tool_map[n]}`; `PRINT_START TOOL=` goes through the map too |
-| `IFS_MAP_TOOL TOOL= SLOT=` / `RESET=1` | As `FX`: refused without a reading or for a lane without filament, except a tool to its own slot (T0 to 1 ... T3 to 4, the reset map; issue #104) |
+| `IFS_MAP_TOOL TOOL= SLOT=` / `RESET=1` | As `FX`: refused without a reading or for a lane without filament, except a tool to its own slot (T0 to 1 ... T3 to 4, the reset map; issue #104). Before a print: a pick, kept by loaded mode for the next print only. The screen marks what isn't one (patch ad5x/0190): `AUTO=1` its own color match (a pick stands), `RESTORE=1` the map put back after a print, by the next start or after a failed start (drops the tool's pick; ignored in a print) |
 | `IFS_SET_MATERIAL SLOT= TYPE= COLOR= [TEMP=] [SPOOL_ID=] [VENDOR=] [NAME=] [FILAMENT_ID=] [BED_TEMP=]` | As `FX`: absent = keep, empty = clear, bare or `#` hex, `RGB` or `RRGGBB`. The spool's details (not `FX`'s; plugin API 1.12, issue #101) go into `lane_data` through kiln_lanes. `IFS_SET_COLOR CHANNEL= COLOR=` kept (slicer start G-code) |
 | `IFS_STOP` | `F112`; during a background pre-feed it ends the pre-feed (F15) |
 | `IFS_RESET_DRIVER` | `F15` (= `IFS_RESET`), clears `error` |
@@ -1375,6 +1375,42 @@ with the panel beside the navigation bar: with four loose spools (Happy
 Hare on the IFS) each middle lane's tap area grows by about 20%, and over
 the AD5X IFS drawing 11858 more pixels open the lane picker. Upstream
 bug, not Kiln-specific (`Upstream-Status: Pending`).
+
+## Special filament types (implemented: HelixScreen patches 0177, 0178)
+
+HelixScreen's AD5X backend turned every type into one of zMod's seven (`PLA`,
+`PLA-CF`, `SILK`, `TPU`, `ABS`, `PETG`, `PETG-CF`) before it sent it. A type
+the filament database lacks, such as `PETG-HF`, became the first entry,
+`PLA`; `ASA` became `ABS`. Kiln's `IFS_SET_MATERIAL` takes any type of up to
+16 letters, digits and `+_.-`, so with the `[ifs]` module (0178):
+
+- The type the slot holds already stays as it is.
+- A stock type, or a grade of one, keeps the stock name: `PLA+` and
+  `Matte PLA` are `PLA`, `TPU-95A` is `TPU`.
+- Any other type is kept, spelled as the module takes it: `PETG HF` is sent as
+  `PETG-HF`. Kiln has no OrcaSlicer profile id for such a type
+  (`kiln_lanes`), so OrcaSlicer matches it by name or not at all.
+- With another type or spool, or a cleared slot, `TEMP=` always goes out, with
+  the new temperature or empty. Before, the old spool's stayed when the
+  screen's own record did not change. `BED_TEMP=` goes out too when it is set.
+- A type outside the seven with no temperature of its own gets its plastic's
+  from the database (`PETG-HF`: 245 °C); the module would use its default of
+  220 °C.
+
+The spool editor (0177, every printer) gives a type the database lacks its
+plastic's temperatures, and none when nothing is known of it. Before, it kept
+those of the type selected before. The editor's list still offers the stock
+types; the slot's own type is shown above them. Without the module (zMod)
+nothing changes.
+
+## "Loading..." at every opening of the IFS page (implemented: HelixScreen patch 0179)
+
+It waits for nothing. HelixScreen throws the page away on closing when the
+printer has less than 448 MB of memory, and builds it again under the notice.
+An AD5X in standard memory has about 236 MB, so this came up every time. Now
+the page also stays on a printer with 200 MB or more in total and 96 MB or
+more available when it is closed. Critical memory pressure still drops it. A
+first opening still shows the notice. 128 MB printers are as before.
 
 ## Loading in a pause (implemented: HelixScreen patch 0146)
 

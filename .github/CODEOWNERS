@@ -3,22 +3,12 @@
 #
 # main and development are exports of the release tree: pull requests
 # are reviewed here and then ported into it, and only @kilnos-labs/release
-# publishes. A printer's maintainers own that printer's folders and merge
-# on its devices/<printer> branch.
+# publishes. A printer's own files are in the printer's repository
+# (tools/printer-repos.toml), its pages too, with its own CODEOWNERS. The
+# FLSUN printers' files are still here.
 
 # Everything not named below: shared code, every other printer, releases
 *					@kilnos-labs/release
-
-# Flashforge Creator 5 / Creator 5 Pro
-/buildroot/board/creator5/		@kilnos-labs/creator5
-/buildroot/board/creator5-recovery/	@kilnos-labs/creator5
-/buildroot/configs/creator5_*		@kilnos-labs/creator5
-/buildroot/patches/creator5/		@kilnos-labs/creator5
-/kernel-ingenic66/creator5/		@kilnos-labs/creator5
-/klipper/creator5/			@kilnos-labs/creator5
-/klipper/mcu-patches/creator5/		@kilnos-labs/creator5
-/tools/install/creator5/		@kilnos-labs/creator5
-/docs/creator5/				@kilnos-labs/creator5
 
 # FLSUN T1 / T1 Pro, S1 / S1 Pro (RV1126) and V400
 /buildroot/board/flsun*/		@kilnos-labs/flsun

@@ -280,9 +280,10 @@ DEVICE_OS_UPDATE = pathlib.Path("/usr/lib/kiln/device/os-update")
 OS_UPDATES_ENABLE = pathlib.Path("/data/ad5x/os-updates.enable")
 # "squashfs" or "ext4.xz": a system image for the slot that isn't running,
 # xz-compressed ext4 for a boot loader or kernel that can't read squashfs;
+# "swu": an update the recovery OS installs after a restart (the Creator 5)
 # "tar": its files, for a printer that keeps its systems as folders. The
 # same as PACKAGES in buildroot/board/common/kiln_device.py
-DEVICE_PACKAGES = ("squashfs", "ext4.xz", "tar")
+DEVICE_PACKAGES = ("squashfs", "ext4.xz", "swu", "tar")
 DEVICE_INSTALL_WAIT = 900
 # The update channel (docs/updates.md, "Test channel"): in Moonraker's
 # database, so it survives Kiln OS updates; only POST /machine/kiln_os/channel
@@ -438,6 +439,7 @@ AGENT_REFUSALS: Tuple[Tuple[str, str], ...] = (
     ("no answer from Moonraker", "print_state_unknown"),
     ("start-up has not finished", "starting_up"),
     ("the recovery OS is being written", "recovery_updating"),
+    ("a board's firmware is being written", "board_flashing"),
     ("slot A doesn't hold the recovery OS", "no_recovery"),
     # another printer's /usr/lib/kiln/device/boot-recovery
     ("the recovery partition holds no whole recovery", "no_recovery"),
@@ -1643,7 +1645,7 @@ class KilnDeploy(BaseDeploy):
         _, sha = await self.src.fetch_checked(
             self.zip_url, self.sums_url, self.zip_name, self.zip_size,
             self.notify)
-        if self.device is not None:
+        if self.device is not None and self.device[1] != "swu":
             # The agent's device mode: the device's installer checks it,
             # writes the other slot, and the agent reboots to try it
             self.notify("Writing the update into the other system slot...")
@@ -1655,7 +1657,8 @@ class KilnDeploy(BaseDeploy):
                 "Moonraker come up, else it starts the previous version "
                 "again (2-5 minutes).", is_complete=True)
             return True
-        # The agent stages it for the recovery OS (ad5x-update), reboots
+        # The agent stages it for the recovery OS (ad5x-update; the Creator
+        # 5's os-update runs the same), reboots
         self.notify("Staging the update for the recovery OS...")
         await self.src.hand_over(self.zip_name, sha, ("rebooting",))
         self.notify(

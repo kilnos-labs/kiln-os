@@ -201,6 +201,21 @@ firmware). OrcaSlicer's Device tab then doesn't connect, while Device (Web)
 still shows Fluidd. No plugin is needed for any of this. Without the option
 in step 1 OrcaSlicer uploads as before and ignores `lane_data`.
 
+**The slot you pick in OrcaSlicer's print window is not used.** With step 1
+on, **Print plate** opens OrcaSlicer's own window, which shows the slots and
+lets you pick one for each filament. OrcaSlicer (2.5.0 to 2.5.5) doesn't send
+that choice to a Moonraker printer: the file prints with the filaments it was
+sliced with, filament 1 from slot 1 and so on. To print from another slot, do
+one of these:
+
+- give the part the filament of that slot in OrcaSlicer, and slice again;
+- type `IFS_MAP_TOOL TOOL=0 SLOT=4` in the console before you press Print
+  (`TOOL` is the filament's number in OrcaSlicer minus 1). It counts for the
+  next print only;
+- use the [kiln-orca](https://github.com/kilnos-labs/kiln-orca) plugin with
+  `review` on and pick the slot in its window, which writes the map into the
+  file.
+
 `filament_id` names the filament profile OrcaSlicer picks for the slot.
 For the IFS types it is the id of Kiln's own filament profile (the
 [kiln-orca profiles](#kiln-profiles-for-orcaslicer), from the release after
@@ -291,5 +306,11 @@ use with `IFS_MAP_TOOL`.
 
 An `IFS_MAP_TOOL` line in the file still wins, so a file exported by the
 kiln-orca plugin keeps the map the plugin wrote.
+A slot picked before the print starts (`IFS_MAP_TOOL` in the console, or the
+touch screen's print page) wins over the match too, for that print only; the
+tools you didn't pick a slot for are still matched. If the file has an
+`IFS_MAP_TOOL` line for the same tool, the file's line counts, as it runs later.
+A pick waits for the next print that starts, whichever file that is.
+`IFS_MAP_TOOL RESET=1`, `IFS_MAP_MODE MODE=fixed` and a Klipper restart drop it.
 `IFS_MAP_MODE MODE=fixed` goes back to T0-T3 -> slots 1-4. An explicit
 `IFS_MAP_TOOL` in the file still wins for the tools it names.

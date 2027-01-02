@@ -1,4 +1,0 @@
-Defaults secure_path="/sbin:/bin:/usr/sbin:/usr/bin"
-Defaults !requiretty
-root ALL=(ALL:ALL) ALL
-@includedir /etc/sudoers.d

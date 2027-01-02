@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: djvalic <djvalic@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 10:45:00 -0600
+Subject: [PATCH] ams: keep the closed AMS view on a 256 MB-class board with memory to spare
+
+Boards under 448 MB gave the AMS view's tree back on every close, so each
+open built it again under the "Loading..." pill. An AD5X in Kiln OS's
+standard memory has about 236 MB, half of it available when idle.
+
+The AMS view now also stays built with 200 MB or more in total and 96 MB
+or more available at the close. Critical memory pressure drops it as
+before. Other screens and 128 MB boards are as before.
+
+Upstream-Status: Inappropriate [Kiln-specific]
+
+---
+ include/memory_utils.h             |  8 ++++++++
+ include/ui_panel_ams.h             |  2 +-
+ src/ui/filament/ui_panel_ams.cpp   |  2 +-
+ tests/unit/test_ams_keep_alive.cpp | 35 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 45 insertions(+), 2 deletions(-)
+
+diff --git a/include/memory_utils.h b/include/memory_utils.h
+index fb1f1d58..e9e2edfa 100644
+--- a/include/memory_utils.h
++++ b/include/memory_utils.h
+@@ -343,6 +343,14 @@ struct MemoryInfo {
+         return !kReleaseClosedUi || (is_good_device() && !is_low_memory());
+     }
+ 
++    /// keeps_closed_ui_trees() for the AMS view, the one a multi-color printer's
++    /// user keeps going back to: a 256 MB-class board with memory to spare keeps
++    /// it too, instead of building it behind "Loading..." at every open. Memory
++    /// pressure still drops it, as on the good tier. A 128 MB board never does.
++    bool keeps_closed_ams_tree() const {
++        return keeps_closed_ui_trees() || (total_kb >= 200 * 1024 && available_kb >= 96 * 1024);
++    }
++
+     /// Low-RAM tier (total RAM <= 2GB): these boards usually co-host Klipper
+     /// and Moonraker, so memory decisions take a smaller share of what is left.
+     bool is_low_ram_device() const {
+diff --git a/include/ui_panel_ams.h b/include/ui_panel_ams.h
+index 6f43a346..12e5f17c 100644
+--- a/include/ui_panel_ams.h
++++ b/include/ui_panel_ams.h
+@@ -179,7 +179,7 @@ class AmsPanel : public PanelBase {
+     static void run_close();
+ 
+     /// Whether a close leaves the hidden AMS trees built: this host's
+-    /// MemoryInfo::keeps_closed_ui_trees(), read when asked.
++    /// MemoryInfo::keeps_closed_ams_tree(), read when asked.
+     static bool keeps_closed_trees();
+ 
+     /// A hidden cached tree is dropped instead of rebuilt: the next open builds
+diff --git a/src/ui/filament/ui_panel_ams.cpp b/src/ui/filament/ui_panel_ams.cpp
+index cd5bdb47..82b5d9bd 100644
+--- a/src/ui/filament/ui_panel_ams.cpp
++++ b/src/ui/filament/ui_panel_ams.cpp
+@@ -640,7 +640,7 @@ void AmsPanel::on_deactivating(DeactivateReason) {
+ helix::MemoryInfo (*AmsPanel::memory_info_source_)() = helix::get_system_memory_info;
+ 
+ bool AmsPanel::keeps_closed_trees() {
+-    return memory_info_source_().keeps_closed_ui_trees();
++    return memory_info_source_().keeps_closed_ams_tree();
+ }
+ 
+ void AmsPanel::run_close() {
+diff --git a/tests/unit/test_ams_keep_alive.cpp b/tests/unit/test_ams_keep_alive.cpp
+index 5de677b6..24ebbb2b 100644
+--- a/tests/unit/test_ams_keep_alive.cpp
++++ b/tests/unit/test_ams_keep_alive.cpp
+@@ -62,6 +62,21 @@ MemoryInfo small_board_host() {
+     return info;
+ }
+ 
++/// An AD5X with 512 MB in Kiln OS's standard memory mode, as one reported it.
++MemoryInfo standard_memory_host() {
++    MemoryInfo info;
++    info.total_kb = 242676;
++    info.available_kb = 123440;
++    return info;
++}
++
++/// The same board with little to spare.
++MemoryInfo standard_memory_busy_host() {
++    MemoryInfo info = standard_memory_host();
++    info.available_kb = 70 * 1024;
++    return info;
++}
++
+ /// NavigationManager seeded the way the app has it, animations off, an AFC mock
+ /// backend, and the AMS panel opened and closed the way a user does.
+ class AmsKeepAliveFixture : public LVGLUITestFixture {
+@@ -384,6 +399,26 @@ TEST_CASE_METHOD(AmsKeepAliveFixture, "AmsPanel: a small board drops the panel o
+     CHECK(helix::nav::is_showing(panel_obj()));
+ }
+ 
++TEST_CASE_METHOD(AmsKeepAliveFixture,
++                 "AmsPanel: a 256 MB-class board with memory to spare opens without a rebuild",
++                 "[ams][keep_alive]") {
++    AmsPanelTestAccess::set_memory_info_source(standard_memory_host);
++    open();
++    lv_obj_t* root = panel_obj();
++    REQUIRE(root != nullptr);
++
++    close();
++    CHECK(panel_obj() == root);
++    open();
++    CHECK(panel_obj() == root);
++    CHECK(helix::nav::is_showing(panel_obj()));
++
++    // Short of memory it gives the panel back.
++    AmsPanelTestAccess::set_memory_info_source(standard_memory_busy_host);
++    close();
++    CHECK(panel_obj() == nullptr);
++}
++
+ TEST_CASE_METHOD(AmsKeepAliveFixture,
+                  "AmsPanel: a small board keeps the panel while an operation holds the system",
+                  "[ams][keep_alive]") {
+-- 
+2.52.0
+
