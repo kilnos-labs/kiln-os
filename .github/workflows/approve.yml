@@ -1,0 +1,25 @@
+# The owner's approval of a hotfix or a stable release (docs/releasing.md,
+# "Approvals on GitHub"). Run it by hand (Actions > Approve > Run workflow);
+# it waits until the owner approves it in the environment "release", then
+# ends. It does nothing else: no checkout, no secrets, no rights. The build
+# machine reads GitHub's record of who approved which run, by its title.
+name: Approve
+run-name: ${{ inputs.what }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "hotfix #NUMBER@FULL-COMMIT, or: release vX.Y.Z from vX.Y.Z-rc.N"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  approve:
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 5
+    steps:
+      - run: echo "approved"
